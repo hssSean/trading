@@ -10,6 +10,7 @@
 //   s1  ：UTC 01:05 後處理 00:00 收盤的 12H、13:05 後處理 12:00 收盤的 12H。
 // 第一次執行只記起點，不回補歷史。
 import { pickShadows, type ShadowTrade } from './shadow';
+import { BOS_TF, simulateBos, type BosShadow } from './bosTrail';
 import {
   DAY, H, H12, FUNDING_MAX, BREADTH_MAX, MIN_RISK_FRAC,
   dailyFeatures, h12Features, s3SignalAt, s1SignalAt, s3Score, btcOk, btcExt, breadthAt, universeOn,
@@ -480,8 +481,13 @@ export async function runS1(store: Store, deps: Deps, now: number): Promise<Reco
   };
   const r = await stepAccount('s1', state, open, decisions, simOf, filters, fundOf, hourlyOf, now);
   await saveAcct(store, 's1', state, before, open, r.done, r.logs);
+  let bosx: unknown;
+  try {
+    bosx = await runBosShadow(store, deps, now, 's1', r.logs, async (t, hourly) => simulateTrade({ kind: 'S1', entryT: t.entryT,
+      stop: t.stop, hourly, h12: await h12Of(t.symbol), fund: await deps.funding(t.symbol, t.entryT - DAY) }));
+  } catch (e) { bosx = `失敗：${String(e).slice(0, 120)}`; } // 影子不能拖垮帳本
   await store.hset('s3s1:meta', { 's1.lastT': String(times[times.length - 1]), 's1.lastRunT': String(now) });
-  return { times: times.length, missingPrep: missing, opened: r.logs.filter(l => l.decision === 'open').length, signals: r.logs.length, closed: r.done.length, equity: state.equity, open: open.size };
+  return { times: times.length, missingPrep: missing, opened: r.logs.filter(l => l.decision === 'open').length, signals: r.logs.length, closed: r.done.length, equity: state.equity, open: open.size, bosx };
 }
 
 // ════════════════════════════════════════════════════════════════════
@@ -546,8 +552,57 @@ export async function runBR(store: Store, deps: Deps, now: number): Promise<Reco
   };
   const r = await stepAccount('br', state, open, decisions, simOf, filters, fundOf, hourlyOf, now);
   await saveAcct(store, 'br', state, before, open, r.done, r.logs);
+  let bosx: unknown;
+  try {
+    bosx = await runBosShadow(store, deps, now, 'br', r.logs, async (t, hourly) => simulateShort({ entryT: t.entryT, stop: t.stop,
+      hourly, h12: await brOf(t.symbol), fund: await deps.funding(t.symbol, t.entryT - DAY) }));
+  } catch (e) { bosx = `失敗：${String(e).slice(0, 120)}`; }
   await store.hset('s3s1:meta', { 'br.lastT': String(times[times.length - 1]), 'br.lastRunT': String(now), ...(init ? { 'trackStart.br': String(times[0]) } : {}) });
-  return { times: times.length, missingPrep: missing, opened: r.logs.filter(l => l.decision === 'open').length, signals: r.logs.length, closed: r.done.length, equity: state.equity, open: open.size };
+  return { times: times.length, missingPrep: missing, opened: r.logs.filter(l => l.decision === 'open').length, signals: r.logs.length, closed: r.done.length, equity: state.equity, open: open.size, bosx };
+}
+
+/**
+ * BOS 移損影子（src/lib/s3s1/bosTrail.ts）：這次紀錄裡算出進場價、止損距離 > 0.2% 的候選（不管有沒有被持倉上限擋）
+ * 加進 s3s1:bosx；所有未結束的單用原規則（base）與 BOS 移損（bos）各模擬一次。兩種都結束才算 done。
+ */
+const BOS_PER_RUN = 20;
+export async function runBosShadow(store: Store, deps: Deps, now: number, acct: 's1' | 'br', logs: SignalLog[],
+  baseSim: (t: BosShadow, hourly: Bar[]) => Promise<TradeSim | null>): Promise<{ added: number; closed: number; open: number }> {
+  const KEY = 's3s1:bosx';
+  const all = new Map(Object.entries((await store.hgetall(KEY)) ?? {}).map(([id, v]) => [id, parse<BosShadow>(v)]));
+  const changed: Record<string, string> = {};
+  let added = 0, closed = 0, openN = 0;
+  for (const l of logs) {
+    if (l.acct !== acct || l.entry == null || !(Number(l.dist) > MIN_RISK_FRAC) || !Number.isFinite(l.stop)) continue;
+    const id = `${acct}:${l.symbol}:${l.signalT}`;
+    if (all.has(id)) continue;
+    const t: BosShadow = { id, acct, symbol: l.symbol, signalT: l.signalT, entryT: l.signalT + H12, stop: l.stop,
+      side: acct === 'br' ? -1 : 1, opened: l.decision === 'open', status: 'open' };
+    all.set(id, t); changed[id] = JSON.stringify(t); added++;
+  }
+  // 每輪最多更新 BOS_PER_RUN 筆（最久沒檢查的先），避免單子累積時 /api/analyze 逾時
+  const todo = Array.from(all.values()).filter(t => t.acct === acct && t.status === 'open')
+    .sort((a, b) => (a.checkedAt ?? 0) - (b.checkedAt ?? 0));
+  openN += Math.max(0, todo.length - BOS_PER_RUN);
+  for (const t of todo.slice(0, BOS_PER_RUN)) {
+    if (t.entryT + H > now) { openN++; continue; }
+    // 擺動點要暖身：從進場前 30 天抓 1H
+    const hourly = await hourlyFrom(deps, t.symbol, t.entryT - 30 * DAY, now);
+    const u: BosShadow = { ...t, checkedAt: now };
+    if (!u.baseDone) {
+      const b = await baseSim(t, hourly.filter(x => x.t >= t.entryT));
+      if (b && b.exitReason !== 'open') Object.assign(u, { baseDone: true, baseR: b.netR, baseExitT: b.exitT });
+    }
+    if (!u.bosDone) {
+      const b = simulateBos({ side: t.side, entryT: t.entryT, stop: t.stop, hourly, tf: BOS_TF[acct],
+        fund: await deps.funding(t.symbol, t.entryT - DAY), now });
+      if (b) Object.assign(u, { bosR: b.netR, bosExitT: b.exitT, bosMoves: b.moves, bosDone: b.done });
+    }
+    if (u.baseDone && u.bosDone) { u.status = 'done'; closed++; } else openN++;
+    if (JSON.stringify(u) !== JSON.stringify(t)) changed[t.id] = JSON.stringify(u);
+  }
+  if (Object.keys(changed).length) await store.hset(KEY, changed);
+  return { added, closed, open: openN };
 }
 
 // ════════════════════════════════════════════════════════════════════

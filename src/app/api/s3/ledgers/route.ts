@@ -4,6 +4,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { checkUserSession, getRedisOrNull, parseJson } from '@/lib/apiAuth';
 import { ACCTS, type AcctKey, type AcctState, type Position, type SignalLog } from '@/lib/s3s1/engine';
 import { summarizeAcct, reasonKey } from '@/lib/s3s1/stats';
+import { summarizeBos, type BosShadow } from '@/lib/s3s1/bosTrail';
 import { ctrendSummary, type CtrendMeta, type CtrendOpen, type CtrendWeek } from '@/lib/ctrend/view';
 
 export const dynamic = 'force-dynamic';
@@ -17,9 +18,10 @@ export async function GET(req: NextRequest) {
   if (!r) return NextResponse.json({ ok: false, reason: 'Redis 未設定' }, { status: 500 });
   const keys = Object.keys(ACCTS) as AcctKey[];
   try {
-    const [meta, sigRaw, ctMeta, ctWeeks, ctOpen, ...acctRaw] = await Promise.all([
+    const [meta, sigRaw, bosRaw, ctMeta, ctWeeks, ctOpen, ...acctRaw] = await Promise.all([
       r.hgetall<Record<string, unknown>>('s3s1:meta'),
       r.lrange('s3s1:signals', 0, SIGNALS - 1),
+      r.hgetall<Record<string, unknown>>('s3s1:bosx'),
       r.get('ctrend:meta'),
       r.hgetall<Record<string, unknown>>('ctrend:weeks'),
       r.get('ctrend:open'),
@@ -45,6 +47,8 @@ export async function GET(req: NextRequest) {
       trackStart: { s3: Number(m['trackStart.s3']) || null, s1: Number(m['trackStart.s1']) || null },
       lastRun: { s3: Number(m['s3.lastRunDay']) || null, s1: Number(m['s1.lastRunT']) || null },
       accounts,
+      // BOS 移損影子（S1 4H、BR 1H vs 原規則，同一批單；兩種都出場才算）
+      bosShadow: summarizeBos(Object.values(bosRaw ?? {}).map(x => parseJson<BosShadow>(x))),
       ctrend: ctMeta == null && !ctWeeks ? null : ctrendSummary(
         ctMeta == null ? null : parseJson<CtrendMeta>(ctMeta),
         Object.values(ctWeeks ?? {}).map(x => parseJson<CtrendWeek>(x)),
