@@ -130,6 +130,21 @@ async function printS3(
     const cm = await r.get('ctrend:meta');
     console.log(ctrendStatusLine(cm ? parse<import('../src/lib/ctrend/view').CtrendMeta>(cm) : null, Date.now()));
   } catch { /* CTREND 讀不到不影響其他診斷 */ }
+  try {
+    // S1／BR 真倉（跟著帳本下單，src/engine/s1brLive.ts）：真倉 R 與帳本同一筆的 R 並排
+    const [sm, sp, sd, l1, l2] = await Promise.all(['s1br-live:meta', 's1br-live:pos', 's1br-live:done', 's3s1:s1:done', 's3s1:br:done']
+      .map(k => r.hgetall<Record<string, unknown>>(k).then(v => v ?? {})));
+    const done = Object.values(sd).map(v => parse<{ id: string; acct: string; R: number; slipBps: number | null }>(v));
+    const led = { ...l1, ...l2 } as Record<string, unknown>;
+    const pairs = done.map(d => ({ live: d.R, ledger: led[d.id] ? parse<{ netR?: number }>(led[d.id]).netR : undefined }))
+      .filter(x => Number.isFinite(x.live) && Number.isFinite(x.ledger));
+    const avg = (xs: number[]) => (xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : NaN);
+    const slip = avg(done.map(d => d.slipBps).filter((x): x is number => Number.isFinite(x)));
+    const mode = String(sm.mode ?? 'off');
+    console.log(`S1/BR 真倉  模式 ${mode === 'live' ? '真的下單' : mode === 'dry' ? '試跑' : '未啟用'}｜持倉 ${Object.keys(sp).length}｜已出場 ${done.length}` +
+      (pairs.length ? `｜平均 真倉 ${avg(pairs.map(p => p.live)).toFixed(2)}R vs 帳本 ${avg(pairs.map(p => p.ledger!)).toFixed(2)}R（${pairs.length} 筆）` : '') +
+      (Number.isFinite(slip) ? `｜進場價差 ${slip.toFixed(0)} bps（正 = 比帳本差）` : ''));
+  } catch { /* S1/BR 讀不到不影響其他診斷 */ }
 
   const findings = s3Findings({
     now, lastDay: Number(meta.lastDay ?? 0), mode: meta.mode ? String(meta.mode) : null,

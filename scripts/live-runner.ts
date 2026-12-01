@@ -16,7 +16,9 @@
  *   NEXT_PUBLIC_VAPID_PUBLIC_KEY / VAPID_PRIVATE_KEY（Web Push；必須跟 Vercel 同一組）
  *   S3A_DRY_RUN=1（選用）：S3 只印出會做的動作、不下單
  *   S3_MAX_DAILY_LOSS_USDT（選用，主網必設）：近 24 小時帳戶淨損益 ≤ −這個數就不開新倉
- *   S3_MAX_NOTIONAL_USDT（選用，主網必設）：單一部位名目超過這個數就不做
+ *   S3_MAX_NOTIONAL_USDT（選用，主網必設）：單一部位名目超過這個數就不做（S1／BR 真倉也套用）
+ *   S1BR_ENABLED=1（選用）：S1／BR 真倉跟著模擬帳本下單（同一個 testnet 帳戶；src/engine/s1brLive.ts）
+ *   S1BR_DRY_RUN=1（選用）：S1／BR 只印出會做的動作、不下單
  *
  * ── 每 15 秒一輪做的事 ──────────────────────────────────────────────────
  * 1. 心跳：雙寫 Redis＋Supabase。Vercel 的 /api/analyze 用它判斷這支停了沒，停超過 10 分鐘推播告警。
@@ -24,6 +26,8 @@
  * 3. 全帳戶對帳：撤掉「沒有對應持倉的條件單」（S3 出場後殘留的止盈／加碼單也靠這個清），
  *    以及舊策略格式 `trade-…-entry` 的殘留進場單；「有倉沒止損」只記 log。
  * 4. S3-A＋S3-B 真倉（src/engine/s3aLive.ts）：每天 UTC 00:00:30～02:00 進場、每輪管理持倉。
+ * 5. S1＋BR 真倉（src/engine/s1brLive.ts，S1BR_ENABLED=1 才跑）：每 60 秒一次；帳本 s3s1:{s1,br}:open 每 5 分鐘讀一次，
+ *    帳本有新倉就照做、帳本出場就平倉（2026-12-01，設計 docs/superpowers/specs/2026-12-01-s1br-live-design.md）。
  *
  * 2026-10-12：舊的 v2.1 評分策略（逐筆管理 Supabase trades：進場、TP1、移動止損、時間止損、
  * 裸倉看門狗、日虧損上限、回撤停機）已移除——2026-10-07 起停開新倉，持倉與掛單已歸零。
@@ -42,6 +46,7 @@ import { parseSymbolFilters } from '../src/engine/precision';
 import { findOrphanEntryOrders } from '../src/lib/orphanEntry';
 import { sendWebPushToUser } from '../src/lib/webpush';
 import { runS3aLive } from '../src/engine/s3aLive';
+import { runS1BrLive, newSbState, type SbState } from '../src/engine/s1brLive';
 import { runPrep } from '../src/lib/s3s1/engine';
 import { binanceS3S1Deps } from '../src/lib/s3s1/deps';
 import { fetchClosedBars, fetchFundingHistory } from '../src/api/binance';
@@ -221,6 +226,37 @@ async function runS3aCycle(binance: BinanceFuturesClient, redis: Redis, userId: 
   });
 }
 
+// ── S1＋BR（跟著模擬帳本下單；同一個 testnet 帳戶）──────────────────
+const S1BR_ENABLED = process.env.S1BR_ENABLED === '1';
+const S1BR_EVERY_MS = 60_000;
+let s1brState: SbState = newSbState();
+let s1brAt = 0;
+async function runS1BrCycle(binance: BinanceFuturesClient, redis: Redis, userId: string): Promise<void> {
+  if (!S1BR_ENABLED || Date.now() - s1brAt < S1BR_EVERY_MS) return;
+  s1brAt = Date.now();
+  const ks = await pollKillSwitch(redis);
+  if (ks.active) return;
+  if (!s3aFilters || Date.now() - s3aFiltersAt > 3_600_000) {
+    s3aFilters = parseSymbolFilters(await binance.getExchangeInfo() as Parameters<typeof parseSymbolFilters>[0]);
+    s3aFiltersAt = Date.now();
+  }
+  try {
+    await runS1BrLive({
+      client: binance,
+      store: redis,
+      filters: s3aFilters,
+      notify: async (title, body) => { await sendWebPushToUser(userId, { title, body, tag: 's1br' }).catch(() => undefined); },
+      log: msg => console.log(`[${nowStr()}]${msg.startsWith(' ') ? '' : ' '}${msg}`),
+      dryRun: process.env.S1BR_DRY_RUN === '1',
+      now: Date.now(),
+      maxNotionalUsdt: S3_LIMITS.maxNotionalUsdt,
+    }, s1brState);
+  } catch (e) {
+    s1brState = newSbState(); // 狀態可能只更新一半：下一輪從 Redis 重新載入
+    throw e;
+  }
+}
+
 async function main() {
   if (!process.env.UPSTASH_REDIS_REST_URL || !process.env.UPSTASH_REDIS_REST_TOKEN) {
     console.error('❌ UPSTASH_REDIS_REST_URL / UPSTASH_REDIS_REST_TOKEN 未設定');
@@ -280,6 +316,8 @@ async function main() {
   try { await redis.hset('s3a-live:meta', { version, startedAt: String(Date.now()) }); } catch (e) { console.error(`[${nowStr()}] ⚠ 寫入版本失敗（不影響執行）: ${describeError(e)}`); }
   console.log(`[${nowStr()}] 版本 ${version}`);
   console.log(`[${nowStr()}] S3-A＋S3-B：${process.env.S3A_DRY_RUN === '1' ? '試跑模式（S3A_DRY_RUN=1，只印出動作、不下單）' : '真的下單（testnet）'}`);
+  console.log(`[${nowStr()}] S1＋BR：${!S1BR_ENABLED ? '未啟用（S1BR_ENABLED=1 才跑）' : process.env.S1BR_DRY_RUN === '1' ? '試跑模式（S1BR_DRY_RUN=1，只印出動作、不下單）' : '真的下單（testnet，跟著模擬帳本）'}`);
+  try { await redis.hset('s1br-live:meta', { mode: !S1BR_ENABLED ? 'off' : process.env.S1BR_DRY_RUN === '1' ? 'dry' : 'live', startedAt: String(Date.now()) }); } catch { /* 只是顯示用 */ }
 
   let stopped = false;
   const stop = () => {
@@ -301,6 +339,11 @@ async function main() {
       await runS3aCycle(binance, redis, userId);
     } catch (e) {
       console.log(`[${nowStr()}] ❌ S3 這輪失敗（不影響下一輪）: ${describeError(e)}`);
+    }
+    try {
+      await runS1BrCycle(binance, redis, userId);
+    } catch (e) {
+      console.log(`[${nowStr()}] ❌ S1/BR 這輪失敗（不影響 S3、不影響下一輪）: ${describeError(e)}`);
     }
     await new Promise(r => setTimeout(r, Math.max(0, CYCLE_MS - (Date.now() - cycleStart))));
   }

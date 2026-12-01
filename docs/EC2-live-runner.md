@@ -83,5 +83,6 @@ sudo systemctl reset-failed live-runner && sudo systemctl start live-runner
 
 - **全部平掉並停止交易**：在自己的電腦 `ENV_FILE=env.txt npm run flatten -- --yes`（見 CLAUDE.md）。
   不需要登入 EC2；kill switch 會讓 live-runner 整輪跳過。
+- **S1／BR 真倉**（2026-12-01）：`~/live-runner.env` 加 `S1BR_ENABLED=1`（第一天再加 `S1BR_DRY_RUN=1` 只看 log），重啟。log 裡 `S1`／`BR` 開頭的行就是它；`npm run status` 的「S1/BR 真倉」一行看模式與真倉 vs 帳本 R。關掉：拿掉 `S1BR_ENABLED` 重啟（既有持倉的交易所止損仍在，但沒人管出場）。
 - **只想暫停開新倉**：在 `~/live-runner.env` 加 `S3A_DRY_RUN=1` 再重啟（只印不下單；既有持倉的管理也會變成只印，
   所以有持倉時不要用這個——用 kill switch）。
