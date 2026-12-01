@@ -8,7 +8,7 @@
 
 ## 範圍
 
-- 做：第二個 testnet 帳戶、live-runner 新模組 `src/engine/s1brLive.ts`、`npm run status` 一行。
+- 做：**與 S3 共用同一個 testnet 帳戶**（2026-12-01 使用者決定）、live-runner 新模組 `src/engine/s1brLive.ts`、`npm run status` 一行。
 - 不做：主網、自己算訊號、App 新頁面（之後另議）、改 `rules.ts`。
 
 ## 架構：帳本是唯一的決策來源
@@ -16,7 +16,7 @@
 ```
 Vercel /api/analyze（12H 收盤 +1h05）── runS1 / runBR ──> Redis s3s1:s1:open、s3s1:br:open（帳本持倉）
                                                                 │ 每輪讀（live-runner 15 秒一輪，讀取節流 60 秒）
-EC2 live-runner ── s1brLive.ts ──> 第二個 testnet 帳戶下單 ──> Redis s1br-live:*（真倉狀態、紀錄）
+EC2 live-runner ── s1brLive.ts ──> 同一個 testnet 帳戶下單 ──> Redis s1br-live:*（真倉狀態、紀錄）
 ```
 
 - **進場**：帳本出現新的 open 持倉（id = `symbol:signalT`），且真倉還沒處理過這個 id → 市價進場、立刻掛 STOP_MARKET 止損（closePosition 不用，用 reduceOnly＋數量）。
@@ -25,8 +25,16 @@ EC2 live-runner ── s1brLive.ts ──> 第二個 testnet 帳戶下單 ──
   - 最小下單量規則照帳本（最小量風險 ≤ 1.5 倍預算才用最小量）；`S3_MAX_NOTIONAL_USDT` 同樣適用。
 - **S1 部分止盈**：進場後掛 TAKE_PROFIT_MARKET reduceOnly、數量 1/3、觸發價 E′ + 0.75R。成交（依 `checkPosition` 原則：部位數量變了且只有這張單不見能解釋）→ 先掛新止損於 E′（保本）、再撤舊止損。
 - **出場**：帳本把該 id 移到 done（12H 收盤 < EMA20／BR 對應條件、或帳本模擬的止損）→ 真倉市價平掉剩餘、撤掉該幣所有條件單。交易所止損先觸發的，以成交紀錄結算，帳本之後出場時不再動作。
-- **衝突**：同一幣已有部位（另一策略、或手動）→ 不進場，記 `skip: 該幣已有部位`。帳戶為單向持倉模式。
-- **上限**：各策略最多 20 筆、風險加總 20%（同帳本 `ACCTS`）；kill switch、`S3_MAX_DAILY_LOSS_USDT` 套用到這個帳戶自己的流水。
+- **衝突**：同一幣已有部位或掛單（S3、另一策略、或手動）→ 不進場，記 `skip: 該幣已有部位`。帳戶為單向持倉模式。反過來，S3 遇到 S1／BR 持有的幣會照現有規則不進場（`s3aLive.ts` 已把「交易所上已有該幣持倉或掛單」當成跳過）。
+- **上限**：各策略最多 20 筆、風險加總 20%（同帳本 `ACCTS`），以帳戶錢包權益為基準；kill switch 一起生效。
+
+## 共用帳戶的影響（使用者已接受）
+
+- 錢包權益（目前 5000）同時是 S3 分帳與 S1／BR 的基準；S3-A／B 的分帳權益不變，S1／BR 每筆 1% × 錢包。首頁「不屬於 S3 的部分」會包含 S1／BR 的損益。
+- `S3_MAX_DAILY_LOSS_USDT` 看全帳戶 24 小時淨損益，S1／BR 虧損也會擋 S3 開新倉（testnet 目前沒設，不影響；主網另議）。
+- S1／BR 先持有某幣時，S3 該幣的訊號會被擋，記為「交易所上已有持倉」。S3 目前 0 筆，代價小。
+- 緊急全平（`npm run flatten`）會一起平掉 S1／BR。
+- 條件單用 `clientAlgoId` 前綴 `s1-`／`br-` 區分；全帳戶殘留條件單清理照舊（有部位的不清）。
 
 ## 狀態（Redis，批次讀寫）
 
@@ -41,11 +49,10 @@ R 用真倉自己的 1R（|E′ − stop| × qty）＝成交紀錄 realizedPnl�
 ## 錯誤處理與隔離
 
 - `runS1BrLive` 在 live-runner 主迴圈中獨立 try/catch；例外只記 log、不影響 S3。
-- 環境變數 `BINANCE_TESTNET2_API_KEY`／`BINANCE_TESTNET2_API_SECRET` 沒設 → 啟動時印一行「S1/BR 真倉未啟用」，模組不跑。
+- 沿用 S3 的 testnet key；`S1BR_ENABLED=1` 才跑（預設關），沒設就啟動時印一行「S1/BR 真倉未啟用」。
 - `S1BR_DRY_RUN=1`：只印不下單、不寫 `pos`／`done`。
 - 條件單「不見」照專案慣例：部位沒變要連兩輪才當成被拒絕，被拒絕的止損立即補掛；補掛失敗 → 市價平倉並推播。
 - 有部位沒有止損（每輪檢查）→ 補掛；推播一次。
-- 全帳戶殘留條件單清理（watchdog）也對第二個帳戶跑一次。
 
 ## 推播
 
@@ -59,7 +66,7 @@ R 用真倉自己的 1R（|E′ − stop| × qty）＝成交紀錄 realizedPnl�
 
 ## 部署
 
-使用者：幣安 testnet 開第二個帳戶與 API key（**舊截圖那組先刪掉**），把兩個變數加進 EC2 live-runner 的環境，`git pull`、重啟（避開台灣 08:00～10:00）。
+使用者：`~/live-runner.env` 加 `S1BR_ENABLED=1`（先配 `S1BR_DRY_RUN=1` 跑一天），`git pull`、重啟（避開台灣 08:00～10:00）。
 
 ## 已知限制
 
