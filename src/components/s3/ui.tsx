@@ -20,7 +20,7 @@ export const fmtCountdown = (ms: number) => {
 };
 export const color = (x: number | null | undefined) => (x == null || !Number.isFinite(x) || x === 0 ? 'text-[#8A94A2]' : x > 0 ? 'text-up' : 'text-down');
 export const coin = (s: string) => s.replace(/USDT$/, '');
-export const EXIT_LABEL: Record<string, string> = { stop: '止損', breakeven: '保本', trail: '移動止損', ema: '跌破 EMA20' };
+export const EXIT_LABEL: Record<string, string> = { stop: '止損', breakeven: '保本', trail: '移動止損', ema: '跌破 EMA20', time: '持有到期' };
 
 export function Card({ children, accent = false, className = '' }: { children: ReactNode; accent?: boolean; className?: string }) {
   return <div className={`bg-[#0D0D16] border ${accent ? 'border-accent/30' : 'border-[#1B222B]'} rounded-xl p-3 ${className}`}>{children}</div>;

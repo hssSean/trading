@@ -9,7 +9,7 @@
 // POST（App 撈待推訊號）與 DELETE（清鎖、確認回撤停機）是舊策略設定頁在用的小功能，原樣保留。
 import { NextRequest, NextResponse } from 'next/server';
 import { Redis } from '@upstash/redis';
-import { runPrep, runS3, runS1, runBR, dueS3S1Job } from '@/lib/s3s1/engine';
+import { runPrep, runS3, runS1, runBR, runSQ, runDS, dueS3S1Job } from '@/lib/s3s1/engine';
 import { binanceS3S1Deps } from '@/lib/s3s1/deps';
 import { decideXcheckAlert } from '@/lib/s3s1/xcheckAlert';
 import { decideCtrendAlert, type CtrendMeta } from '@/lib/ctrend/view';
@@ -148,6 +148,15 @@ async function runS3S1Jobs(profileId: string): Promise<Record<string, unknown>> 
   const inDay = nowJ % 86_400_000, inHalf = nowJ % 43_200_000;
   const rj = getRedis();
   const out: Record<string, unknown> = {};
+  // DS（1H 急跌反轉，2026-12-02）：每小時 03～15 分跑一次；跑了這次呼叫就結束，其他工作下一分鐘再跑
+  const inHour = nowJ % 3_600_000;
+  if (rj && inHour >= 3 * 60_000 && inHour < 15 * 60_000 && await claimPeriodicSlot(`s3s1-ds:${Math.floor(nowJ / 3_600_000)}`, 3600)) {
+    try {
+      out.ds = await runDS(rj, binanceS3S1Deps, nowJ);
+      console.log(`[s3s1] ds ${JSON.stringify(out.ds).slice(0, 300)}`);
+    } catch (e) { console.error('[s3s1] ds failed:', String(e).slice(0, 200)); }
+    return out;
+  }
   if (!rj || !(inDay < 4 * 3_600_000 || (inHalf >= 3_600_000 && inHalf < 4 * 3_600_000))) return out;
   try {
     const metaJ = (await rj.hgetall<Record<string, unknown>>('s3s1:meta')) ?? {};
@@ -156,7 +165,8 @@ async function runS3S1Jobs(profileId: string): Promise<Record<string, unknown>> 
       const res = job === 'prep' ? await runPrep(rj, binanceS3S1Deps, nowJ)
         : job === 's3' ? await runS3(rj, binanceS3S1Deps, nowJ)
         : job === 's1' ? await runS1(rj, binanceS3S1Deps, nowJ)
-        : await runBR(rj, binanceS3S1Deps, nowJ);
+        : job === 'br' ? await runBR(rj, binanceS3S1Deps, nowJ)
+        : await runSQ(rj, binanceS3S1Deps, nowJ);
       out[job] = res;
       console.log(`[s3s1] ${job} ${JSON.stringify(res).slice(0, 300)}`);
     }

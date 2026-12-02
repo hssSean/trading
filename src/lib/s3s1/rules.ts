@@ -215,7 +215,7 @@ export interface TradeSim {
   partialT: number | null;
   exitT: number;            // 觸發出場的那根 1H 開盤時間（參考表「出場時間」口徑）
   exitPx: number;
-  exitReason: 'stop' | 'breakeven' | 'trail' | 'ema' | 'open';
+  exitReason: 'stop' | 'breakeven' | 'trail' | 'ema' | 'time' | 'open';
   grossR: number;
   netR: number;             // 扣每邊 0.07% 與資金費率（engine：2×COST×entry ＋ 資金費 ×entry，÷ 風險）
   addR: number | null;      // S3-B 加碼單的 R（以加碼單自身風險計）；未觸發 null
@@ -228,12 +228,13 @@ export interface TradeSim {
  * dataEnd：到這個時間資料就結束；若 forceCloseAtEnd，用最後一根收盤結算（驗收用，參考實作的做法）。
  */
 export function simulateTrade(opts: {
-  kind: 'S3' | 'S1';
+  kind: 'S3' | 'S1' | 'SQ';
   entryT: number;
   stop: number;
   hourly: Bar[];
   daily?: DailyFeat;   // S3
   h12?: H12Feat;       // S1
+  sq?: SQFeat;         // SQ
   fund: FundingPoint[];
   dataEnd?: number;
   forceCloseAtEnd?: boolean;
@@ -245,7 +246,7 @@ export function simulateTrade(opts: {
   const entry = hourly[h0].o;
   const risk = entry - stop;
   if (!Number.isFinite(risk) || risk <= entry * MIN_RISK_FRAC) return null;
-  const partR = kind === 'S3' ? 1.0 : 0.75;
+  const partR = kind === 'S1' ? 0.75 : 1.0;
   const partFrac = 1 / 3;
   const end = opts.dataEnd ?? Infinity;
 
@@ -270,6 +271,12 @@ export function simulateTrade(opts: {
       const day = Math.floor(b.t / DAY) * DAY;
       const jd = idxOf(opts.daily.bars, day - DAY);
       if (jd >= 0 && opts.daily.bars[jd].t >= entryT && Number.isFinite(opts.daily.ll10[jd])) cur = Math.max(cur, opts.daily.ll10[jd]);
+    }
+    if (kind === 'SQ' && opts.sq) {
+      // trail_stop[j]（12H 第 j 根收盤的 LL10）從 j+1 根開盤起適用；只用進場那根（含）之後的
+      const m = idxOf(opts.sq.bars, Math.floor(b.t / H12) * H12);
+      const jj = m - 1;
+      if (m >= 1 && opts.sq.bars[jj].t >= entryT && Number.isFinite(opts.sq.ll10[jj])) cur = Math.max(cur, opts.sq.ll10[jj]);
     }
     const sl = be ? Math.max(cur, entry) : cur;
     if (b.l <= sl) {
@@ -407,6 +414,47 @@ export function simulateShort(opts: {
   for (const x of fund) if (x.t > entryT && x.t < exitT + H) fr += x.rate;
   const netR = grossR - (2 * COST * entry - fr * entry) / risk;
   return { entry, risk, partial: false, partialT: null, exitT, exitPx, exitReason: reason, grossR, netR, addR: null };
+}
+
+// ════════════════════════════════════════════════════════════════════
+// SQ：12H 波動壓縮突破（研究端 research/custom_ind/round2.py「D_squeeze_12h_btc1」，
+// 試驗登記表 2026-12-02 通過但 2026 年 −0.055R）。只做模擬帳本前向驗證，不下單。
+// 規則：ATR14/ATR100（Wilder）≤ 過去 500 根（至少 300）比值的 20% 分位（pandas 線性內插，不含當根），
+// 前 3 根內曾成立；收盤 > 前 20 根最高 → 下一根 12H 開盤做多。止損 = 收盤 − 2×ATR14；
+// 1R 平 1/3 → 保本；LL10（含當根）移動止損。無廣度、資金費濾網（研究端沒有）。
+// ════════════════════════════════════════════════════════════════════
+export interface SQFeat { bars: Bar[]; atr14: number[]; ratio: number[]; ll10: number[] }
+export function sqFeatures(bars: Bar[]): SQFeat {
+  const h = bars.map(b => b.h), l = bars.map(b => b.l), c = bars.map(b => b.c);
+  const a14 = wilderAtr(h, l, c, 14), a100 = wilderAtr(h, l, c, 100);
+  const ll10 = l.map((_, i) => (i < 9 ? NaN : Math.min(...l.slice(i - 9, i + 1))));
+  return { bars, atr14: a14, ratio: a14.map((x, i) => x / a100[i]), ll10 };
+}
+
+/** pandas rolling(500, min_periods=300).quantile(0.2)：線性內插 */
+function q20(xs: number[]): number {
+  const s = xs.slice().sort((a, b) => a - b);
+  const pos = 0.2 * (s.length - 1), lo = Math.floor(pos);
+  return lo + 1 < s.length ? s[lo] + (s[lo + 1] - s[lo]) * (pos - lo) : s[lo];
+}
+
+export interface SQSignal { symbol: string; barT: number; close: number; hh20: number; atr14: number; ratio: number; stop: number }
+
+export function sqSignalAt(symbol: string, f: SQFeat, barT: number): SQSignal | null {
+  const i = idxOf(f.bars, barT);
+  if (i < 300) return null;
+  // sqraw[k] = ratio[k] ≤ q(ratio[k−500..k−1])；sq[i] = 任一 sqraw[i−3..i−1]
+  let sq = false;
+  for (let k = i - 3; k <= i - 1 && !sq; k++) {
+    const win = f.ratio.slice(Math.max(0, k - 500), k);
+    if (win.length >= 300 && f.ratio[k] <= q20(win)) sq = true;
+  }
+  if (!sq) return null;
+  let hh = -Infinity;
+  for (let k = i - 20; k < i; k++) hh = Math.max(hh, f.bars[k].h);
+  const c = f.bars[i].c;
+  if (!(c > hh)) return null;
+  return { symbol, barT, close: c, hh20: hh, atr14: f.atr14[i], ratio: f.ratio[i], stop: c - 2 * f.atr14[i] };
 }
 
 // ════════════════════════════════════════════════════════════════════

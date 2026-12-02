@@ -1,5 +1,5 @@
 // 訊號頁的列表整理：同一個 S3 訊號（同幣、同一根日線）會同時出現在真倉與帳本 S3-A／S3-B，合併成一列。
-export type SignalSrc = 'live' | 's3a' | 's3b' | 's1' | 'br';
+export type SignalSrc = 'live' | 's3a' | 's3b' | 's1' | 'br' | 'sq' | 'ds';
 
 export interface SignalItem {
   src: SignalSrc; symbol: string; t: number; decision: 'open' | 'skip'; reason?: string;

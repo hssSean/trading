@@ -10,20 +10,21 @@
 //   s1  ：UTC 01:05 後處理 00:00 收盤的 12H、13:05 後處理 12:00 收盤的 12H。
 // 第一次執行只記起點，不回補歷史。
 import { pickShadows, type ShadowTrade } from './shadow';
+import { DS_HI, DS_NOMINAL_STOP, dsCoinFeatures, dsScore, lastFundingBp, simulateDS, type DsCoin } from './ds';
 import { BOS_TF, simulateBos, type BosShadow } from './bosTrail';
 import {
   DAY, H, H12, FUNDING_MAX, BREADTH_MAX, MIN_RISK_FRAC,
   dailyFeatures, h12Features, s3SignalAt, s1SignalAt, s3Score, btcOk, btcExt, breadthAt, universeOn,
   fundingAt, idxOf, simulateTrade, trimPartialFirstBar, isExcludedSymbol,
   type Bar, type FundingPoint, type DailyFeat, type TradeSim,
-  S3_TH, BR_FUNDING_MIN, brFeatures, brSignalAt, simulateShort, nearFomc,
+  S3_TH, BR_FUNDING_MIN, brFeatures, brSignalAt, simulateShort, nearFomc, sqFeatures, sqSignalAt,
 } from './rules';
 
 // ════════════════════════════════════════════════════════════════════
 // 設定（文件 §3、§4、§5、§8）
 // ════════════════════════════════════════════════════════════════════
-export type AcctKey = 's3a' | 's3b' | 's1' | 'br';
-export type AcctKind = 'S3' | 'S1' | 'BR';
+export type AcctKey = 's3a' | 's3b' | 's1' | 'br' | 'sq' | 'ds';
+export type AcctKind = 'S3' | 'S1' | 'BR' | 'SQ' | 'DS';
 export const ACCTS: Record<AcctKey, {
   name: string; kind: AcctKind; f: number; heat: number; cap: number; addon: boolean; initial: number;
 }> = {
@@ -32,6 +33,10 @@ export const ACCTS: Record<AcctKey, {
   s1:  { name: 'S1｜12H Keltner 短線（實驗性）', kind: 'S1', f: 0.01, heat: 0.20, cap: 20, addon: false, initial: 100 },
   // 2026-11-12：空頭反彈做空（研究端 bear_rally.py，弱通過）。只做前向驗證，沒有停用條件——要的是完整樣本。
   br:  { name: 'BR｜空頭反彈做空（前向驗證）', kind: 'BR', f: 0.01, heat: 0.20, cap: 20, addon: false, initial: 100 },
+  // 2026-12-02：12H 波動壓縮突破（研究端 research/custom_ind/round2.py，通過但 2026 年轉負）。只做前向驗證，不停用。
+  sq:  { name: 'SQ｜12H 波動壓縮突破（前向驗證）', kind: 'SQ', f: 0.01, heat: 0.20, cap: 20, addon: false, initial: 100 },
+  // 2026-12-02：1H 急跌反轉組合分數（研究端 research/custom_ind/combo.py）。持有 24h、無止損；f 以名目 10% 止損計 ⇒ 每筆名目 10% 權益。
+  ds:  { name: 'DS｜急跌反轉 24h（前向驗證）', kind: 'DS', f: 0.01, heat: 0.20, cap: 20, addon: false, initial: 100 },
 };
 const ADDON_F = 0.03;
 const MIN_QTY_RISK_MULT = 1.5;
@@ -180,11 +185,11 @@ export async function stepAccount(k: AcctKey, s: AcctState, open: Map<string, Po
       if (s.halted) { skip(`帳戶已停用：${s.halted}`); continue; }
       if (!c.btcOk) { skip('BTC 條件不成立'); continue; }
       const sd = c.side ?? 1;
-      if (cfg.kind !== 'BR' && !(c.breadth < BREADTH_MAX)) { skip(`市場過熱（廣度 ${c.breadth.toFixed(3)}）`); continue; }
+      if (cfg.kind !== 'BR' && cfg.kind !== 'SQ' && cfg.kind !== 'DS' && !(c.breadth < BREADTH_MAX)) { skip(`市場過熱（廣度 ${c.breadth.toFixed(3)}）`); continue; }
       const fund = await fundOf(c.symbol);
       const fr = fundingAt(fund, c.entryT);
       log.funding = fr;
-      if (sd === 1 ? !(fr < FUNDING_MAX) : !(fr > BR_FUNDING_MIN)) { skip(`資金費擁擠（${fr}）`); continue; }
+      if (cfg.kind !== 'SQ' && cfg.kind !== 'DS' && (sd === 1 ? !(fr < FUNDING_MAX) : !(fr > BR_FUNDING_MIN))) { skip(`資金費擁擠（${fr}）`); continue; }
       if (c.coinUp === false) { skip('該幣 D−1 日線收盤 ≤ EMA50'); continue; }
       if (Array.from(open.values()).some(p => p.symbol === c.symbol)) { skip('持倉中'); continue; }
       if ((s.lastExit[c.symbol] ?? -Infinity) >= c.signalT) { skip('上一筆在訊號 K 線期間才出場'); continue; }
@@ -608,7 +613,7 @@ export async function runBosShadow(store: Store, deps: Deps, now: number, acct: 
 // ════════════════════════════════════════════════════════════════════
 // 排程
 // ════════════════════════════════════════════════════════════════════
-export type S3S1Job = 'prep' | 's3' | 's1' | 'br';
+export type S3S1Job = 'prep' | 's3' | 's1' | 'br' | 'sq';
 /** 依時間與 meta 決定這次掃描該跑哪個工作（一次只跑一個，分散負擔）；都不用跑回 null */
 export function dueS3S1Job(meta: Record<string, unknown>, now: number): S3S1Job | null {
   const X = Math.floor(now / DAY) * DAY;
@@ -619,5 +624,150 @@ export function dueS3S1Job(meta: Record<string, unknown>, now: number): S3S1Job 
   const prepOk = Number(meta['prep.lastDay'] ?? 0) >= Math.floor(latest / DAY) * DAY;
   if (prepOk && Number(meta['s1.lastT'] ?? 0) < latest) return 's1';
   if (prepOk && Number(meta['br.lastT'] ?? 0) < latest) return 'br';
+  if (prepOk && Number(meta['sq.lastT'] ?? 0) < latest) return 'sq';
   return null;
+}
+
+// ════════════════════════════════════════════════════════════════════
+// sq：12H 波動壓縮突破（前 50；BTC D−1 收盤 > EMA50；無廣度、資金費濾網）
+// 研究端 research/custom_ind/round2.py；試驗登記表 2026-12-02。第一次執行補最近 26 個 12H 時點（prep 快照只留 14 天）。
+// ════════════════════════════════════════════════════════════════════
+const SQ_BACKFILL = 26;
+export async function runSQ(store: Store, deps: Deps, now: number): Promise<Record<string, unknown>> {
+  const meta = (await store.hgetall('s3s1:meta')) ?? {};
+  const latest = Math.floor((now - H) / H12) * H12;
+  let last = Number(meta['sq.lastT']);
+  const init = !Number.isFinite(last);
+  if (init) last = latest - (SQ_BACKFILL + 1) * H12;
+  const times: number[] = [];
+  for (let t = Math.max(last + H12, latest - SQ_BACKFILL * H12); t <= latest; t += H12) times.push(t);
+  if (!times.length) return { times: 0 };
+
+  const snapOf = memo(async (x: string) => { const v = await store.get(`s3s1:prep:${x}`); return v ? parse<PrepSnapshot>(v) : null; });
+  const filters = await deps.exchange();
+  const firstT = times[0];
+  // 分位窗 500 根＋ATR100 收斂：抓 1000 根 12H
+  const sqOf = memo(async s => sqFeatures(await deps.klines(s, '12h', 1000)));
+  const fundOf = memo(async s => deps.funding(s, firstT - 2 * DAY));
+  const hourlyOf = memo(async s => hourlyFrom(deps, s, firstT, now));
+
+  const decisions: { t: number; cands: Candidate[] }[] = [];
+  let missing = 0;
+  for (const t of times) {
+    const B = t - H12, D = Math.floor(B / DAY) * DAY;
+    const sn = (await snapOf(String(D))) ?? (await snapOf(String(D + DAY)));
+    const okBtc = sn?.btcOk[String(D)];
+    if (!sn || okBtc === undefined) { missing++; decisions.push({ t, cands: [] }); continue; }
+    const uni = (sn.uni[String(D)] ?? []).slice(0, 50);
+    const cands: Candidate[] = [];
+    await inChunks(uni, 8, async u => {
+      try {
+        const f = await sqOf(u.symbol);
+        const sig = sqSignalAt(u.symbol, f, B);
+        if (!sig) return;
+        cands.push({ symbol: u.symbol, signalT: B, entryT: t, stop: sig.stop, close: sig.close, vol: u.vol,
+          breadth: sn.breadth, btcOk: okBtc === true, ind: { hh20: sig.hh20, atr14: sig.atr14, ratio: sig.ratio } });
+      } catch { /* 單一幣失敗不影響其他 */ }
+    });
+    decisions.push({ t, cands });
+  }
+
+  const { state, open } = await loadAcct(store, 'sq');
+  const before = new Set(open.keys());
+  const sims = new Map<string, TradeSim | null>();
+  const simOf = async (p: Position) => {
+    if (!sims.has(p.id)) {
+      sims.set(p.id, simulateTrade({ kind: 'SQ', entryT: p.entryT, stop: p.stop, hourly: await hourlyFrom(deps, p.symbol, p.entryT, now),
+        sq: await sqOf(p.symbol), fund: await deps.funding(p.symbol, p.entryT - DAY) }));
+    }
+    return sims.get(p.id)!;
+  };
+  const r = await stepAccount('sq', state, open, decisions, simOf, filters, fundOf, hourlyOf, now);
+  await saveAcct(store, 'sq', state, before, open, r.done, r.logs);
+  await store.hset('s3s1:meta', { 'sq.lastT': String(times[times.length - 1]), 'sq.lastRunT': String(now), ...(init ? { 'trackStart.sq': String(times[0]) } : {}) });
+  return { times: times.length, missingPrep: missing, opened: r.logs.filter(l => l.decision === 'open').length, signals: r.logs.length, closed: r.done.length, equity: state.equity, open: open.size };
+}
+
+// ════════════════════════════════════════════════════════════════════
+// ds：1H 急跌反轉組合分數（前 50；每小時；研究端 research/custom_ind/combo.py，試驗登記表 2026-12-02）
+// 由 /api/analyze 每小時 03～15 分觸發一次（runS3S1Jobs）。第一次執行補最近 24 小時。
+// prep 快照還沒有的時點不處理、也不前進（下一小時再補）。
+// ════════════════════════════════════════════════════════════════════
+const DS_BACKFILL = 24;
+export async function runDS(store: Store, deps: Deps, now: number): Promise<Record<string, unknown>> {
+  const meta = (await store.hgetall('s3s1:meta')) ?? {};
+  const latest = Math.floor(now / H) * H; // 決策時點 t = 訊號 K（開盤 t−1H）收盤
+  let last = Number(meta['ds.lastT']);
+  const init = !Number.isFinite(last);
+  if (init) last = latest - (DS_BACKFILL + 1) * H;
+  const all: number[] = [];
+  for (let t = Math.max(last + H, latest - DS_BACKFILL * H); t <= latest; t += H) all.push(t);
+  if (!all.length) return { times: 0 };
+
+  const snapOf = memo(async (x: string) => { const v = await store.get(`s3s1:prep:${x}`); return v ? parse<PrepSnapshot>(v) : null; });
+  const uniAt = async (B: number) => {
+    const D = Math.floor(B / DAY) * DAY;
+    const sn = (await snapOf(String(D))) ?? (await snapOf(String(D + DAY)));
+    const u = sn?.uni[String(D)];
+    return u ? { sn: sn!, uni: u.slice(0, 50) } : null;
+  };
+  const times: number[] = [];
+  for (const t of all) { if (!(await uniAt(t - H))) break; times.push(t); }
+  if (!times.length) return { times: 0, waitingPrep: true };
+
+  const filters = await deps.exchange();
+  const firstT = times[0];
+  const coinOf = memo(async s => dsCoinFeatures(await deps.klines(s, '1h', 1000)));
+  const fundOf = memo(async s => deps.funding(s, firstT - 2 * DAY));
+  const hourlyOf = memo(async s => hourlyFrom(deps, s, firstT, now));
+  const btc = await coinOf('BTCUSDT');
+  const at = (f: DsCoin, B: number) => idxOf(f.bars, B);
+
+  const decisions: { t: number; cands: Candidate[] }[] = [];
+  let scanned = 0;
+  for (const t of times) {
+    const B = t - H;
+    const { sn, uni } = (await uniAt(B))!;
+    const feats = new Map<string, DsCoin>();
+    await inChunks(uni, 8, async u => { try { feats.set(u.symbol, await coinOf(u.symbol)); } catch { /* 單一幣失敗略過 */ } });
+    const mean = (k: 'raw1' | 'raw4' | 'raw24') => {
+      let s = 0, n = 0;
+      for (const f of Array.from(feats.values())) { const i = at(f, B); if (i >= 0 && Number.isFinite(f[k][i])) { s += f[k][i]; n++; } }
+      return n ? s / n : NaN;
+    };
+    const ib = at(btc, B);
+    const mk = { mkt1: mean('raw1'), mkt4: mean('raw4'), mkt24: mean('raw24'),
+      btc1: ib >= 0 ? btc.raw1[ib] : NaN, btc4: ib >= 0 ? btc.raw4[ib] : NaN };
+    const cands: Candidate[] = [];
+    for (const u of uni) {
+      const f = feats.get(u.symbol);
+      if (!f) continue;
+      const i = at(f, B);
+      if (i < 0) continue;
+      scanned++;
+      const x: Record<string, number> = { ...mk, vz4: f.vz4[i], rng: f.rng[i], dema200: f.dema200[i], dhh: f.dhh[i], fund: NaN };
+      // 資金費最多貢獻 ±0.5：沒機會過門檻就不抓（結果相同）
+      if (dsScore(x) + 0.5 < DS_HI) continue;
+      try { x.fund = lastFundingBp(await fundOf(u.symbol), B + H); } catch { /* 抓不到 → 百分位 0.5 */ }
+      const score = dsScore(x);
+      if (score < DS_HI) continue;
+      const c = f.bars[i].c;
+      cands.push({ symbol: u.symbol, signalT: B, entryT: t, stop: c * (1 - DS_NOMINAL_STOP), close: c, vol: u.vol,
+        breadth: sn.breadth, btcOk: true, ind: { score, ...x } });
+    }
+    decisions.push({ t, cands });
+  }
+
+  const { state, open } = await loadAcct(store, 'ds');
+  const before = new Set(open.keys());
+  const sims = new Map<string, TradeSim | null>();
+  const simOf = async (p: Position) => {
+    if (!sims.has(p.id)) sims.set(p.id, simulateDS({ entryT: p.entryT, stop: p.stop, hourly: await hourlyFrom(deps, p.symbol, p.entryT, now),
+      fund: await deps.funding(p.symbol, p.entryT - DAY) }));
+    return sims.get(p.id)!;
+  };
+  const r = await stepAccount('ds', state, open, decisions, simOf, filters, fundOf, hourlyOf, now);
+  await saveAcct(store, 'ds', state, before, open, r.done, r.logs);
+  await store.hset('s3s1:meta', { 'ds.lastT': String(times[times.length - 1]), 'ds.lastRunT': String(now), ...(init ? { 'trackStart.ds': String(times[0]) } : {}) });
+  return { times: times.length, scanned, opened: r.logs.filter(l => l.decision === 'open').length, signals: r.logs.length, closed: r.done.length, equity: state.equity, open: open.size };
 }

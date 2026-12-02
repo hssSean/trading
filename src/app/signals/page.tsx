@@ -9,7 +9,7 @@ import { reasonKey } from '@/lib/s3s1/stats';
 import { mergeS3Rows, rowMatches, type SignalItem as Item, type SignalRow, type SignalSrc as Src } from '@/lib/s3s1/signalsView';
 import { Card, Empty, ErrorBox, PageHeader, Seg, coin, fmtPx, fmtT } from '@/components/s3/ui';
 
-const SRC_LABEL: Record<Src, string> = { live: '真倉 S3-A＋B', s3a: '帳本 S3-A', s3b: '帳本 S3-B', s1: '帳本 S1', br: '帳本 BR' };
+const SRC_LABEL: Record<Src, string> = { live: '真倉 S3-A＋B', s3a: '帳本 S3-A', s3b: '帳本 S3-B', s1: '帳本 S1', br: '帳本 BR', sq: '帳本 SQ', ds: '帳本 DS' };
 
 const PART_LABEL = ['止損距離', 'BTC 強度', '7 日漲幅'];
 const PAGE = 30;
@@ -83,7 +83,7 @@ export default function SignalsPage() {
     <div className="min-h-screen bg-[#0A0D11] text-[#E8ECF1]">
       <PageHeader title="訊號" sub={data ? `${rows.length} 個訊號・開倉 ${opens}・擋掉 ${shown.length - opens}（各帳本分開算）` : 'S3／S1 每一個突破訊號，含被擋掉的'} />
       <div className="px-3 py-3 space-y-2 pb-20">
-        <Seg value={src} onChange={v => { setSrc(v); setLimit(PAGE); }} options={[['all', '全部'], ['live', '真倉'], ['s3a', '帳本 S3-A'], ['s3b', '帳本 S3-B'], ['s1', '帳本 S1'], ['br', '帳本 BR']]} />
+        <Seg value={src} onChange={v => { setSrc(v); setLimit(PAGE); }} options={[['all', '全部'], ['live', '真倉'], ['s3a', '帳本 S3-A'], ['s3b', '帳本 S3-B'], ['s1', '帳本 S1'], ['br', '帳本 BR'], ['sq', '帳本 SQ'], ['ds', '帳本 DS']]} />
         <Seg value={dec} onChange={v => { setDec(v); setLimit(PAGE); }} options={[['all', '全部'], ['open', '開倉'], ['skip', '擋掉']]} />
         {loading && !data && <p className="text-[#565E6B] text-xs text-center py-8">載入中…</p>}
         {error && <ErrorBox text={error} />}
