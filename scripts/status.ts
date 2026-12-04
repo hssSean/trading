@@ -130,7 +130,7 @@ async function printS3(
     const cm = await r.get('ctrend:meta');
     console.log(ctrendStatusLine(cm ? parse<import('../src/lib/ctrend/view').CtrendMeta>(cm) : null, Date.now()));
   } catch { /* CTREND 讀不到不影響其他診斷 */ }
-  // 新聞（看盤資訊，不接策略）：抓取 > 2 小時或判讀 > 12 小時標 ⚠
+  // 新聞（看盤資訊，不接策略）：抓取 > 2 小時標 ⚠
   try {
     const { loadNews, newsRedisFrom } = await import('../src/lib/news/store');
     const { newsStatusLine } = await import('../src/lib/news/view');
