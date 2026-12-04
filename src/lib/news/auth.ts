@@ -2,9 +2,10 @@
 import { timingSafeEqual } from 'crypto';
 
 export function checkNewsSecret(header: string | null, secret: string | undefined): 'ok' | 'missing' | 'bad' {
-  if (!secret) return 'missing';
+  const want = (secret ?? '').trim(); // Vercel 環境變數尾端可能多一個換行
+  if (!want) return 'missing';
   if (header !== null && !header.startsWith('Bearer ')) return 'bad';
   const got = (header ?? '').replace(/^Bearer\s+/, '').trim();
-  const a = Buffer.from(got), b = Buffer.from(secret);
+  const a = Buffer.from(got), b = Buffer.from(want);
   return a.length === b.length && timingSafeEqual(a, b) ? 'ok' : 'bad';
 }

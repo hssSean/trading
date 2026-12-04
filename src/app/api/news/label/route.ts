@@ -19,7 +19,9 @@ export async function POST(req: NextRequest) {
   try { body = await req.json(); } catch { return NextResponse.json({ ok: false, reason: 'body 不是 JSON' }, { status: 400 }); }
   const profileId = process.env.SUPABASE_PROFILE_ID ?? '';
   // 沒設 profile 就不推播，也不消耗每日額度
-  const push = profileId ? (p: WebPushPayload) => sendWebPushToUser(profileId, p) : null;
+  const push = profileId
+    ? async (p: WebPushPayload) => (await sendWebPushToUser(profileId, p)).some((x) => x.ok)
+    : null;
   const res = await applyLabels(newsRedisFrom(r), body, push, Date.now());
   if (!res.ok) return NextResponse.json({ ...res, reason: res.error }, { status: 400 });
   console.log(`[news] label accepted=${res.accepted} rejected=${res.rejected.length} pushed=${res.pushed}`);

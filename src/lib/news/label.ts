@@ -26,7 +26,7 @@ export interface ApplyResult {
 export async function applyLabels(
   redis: NewsRedis,
   body: unknown,
-  push: ((p: WebPushPayload) => Promise<unknown>) | null, // null = 不推播（不佔每日額度）
+  push: ((p: WebPushPayload) => Promise<boolean>) | null, // null = 不推播（不佔每日額度）；true = 至少一個裝置送達
   now: number,
 ): Promise<ApplyResult> {
   const { items, labels } = await loadNews(redis);
@@ -50,8 +50,7 @@ export async function applyLabels(
     if (n === 1) await redis.expire(key, 2 * 86_400);
     if (n > PUSH_DAILY_MAX) break;
     try {
-      await push!(pushPayload(a.id, a.label));
-      pushed++;
+      if (await push!(pushPayload(a.id, a.label))) pushed++;
     } catch (e) {
       console.error(`[news] push failed id=${a.id}`, e instanceof Error ? e.message : e);
     }

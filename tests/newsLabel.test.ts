@@ -13,7 +13,7 @@ function setup(ids: string[]) {
   const r = new FakeRedis();
   r.kv.set(NEWS_KEYS.items, JSON.stringify(ids.map((id, i) => item(id, NOW - i * H))));
   const pushed: WebPushPayload[] = [];
-  const push = async (p: WebPushPayload) => { pushed.push(p); };
+  const push = async (p: WebPushPayload) => { pushed.push(p); return true; };
   return { r, pushed, push };
 }
 
@@ -71,12 +71,19 @@ describe('applyLabels', () => {
   it('push 丟錯：後面的高影響照推、函數不 reject、標籤已寫入', async () => {
     const { r, pushed } = setup(['a', 'b']);
     let calls = 0;
-    const push = async (p: WebPushPayload) => { if (calls++ === 0) throw new Error('boom'); pushed.push(p); };
+    const push = async (p: WebPushPayload) => { if (calls++ === 0) throw new Error('boom'); pushed.push(p); return true; };
     const res = await applyLabels(r, { labels: [lab('a', 'high', 'bull'), lab('b', 'high', 'bull')] }, push, NOW);
     expect(res).toMatchObject({ ok: true, accepted: 2, pushed: 1 });
     expect(pushed).toHaveLength(1);
     expect(r.hashes.get(NEWS_KEYS.labels)!.has('a')).toBe(true);
     expect(r.kv.get(NEWS_KEYS.push('2026-12-04'))).toBe('2');
+  });
+
+  it('push 回 false（沒有任何裝置送達）：不計入 pushed，但計數不回滾', async () => {
+    const { r } = setup(['a']);
+    const res = await applyLabels(r, { labels: [lab('a', 'high', 'bull')] }, async () => false, NOW);
+    expect(res).toMatchObject({ ok: true, accepted: 1, pushed: 0 });
+    expect(r.kv.get(NEWS_KEYS.push('2026-12-04'))).toBe('1');
   });
 
   it('push 為 null：寫標籤但不推播、不動每日計數', async () => {

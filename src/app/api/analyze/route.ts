@@ -243,7 +243,10 @@ export async function GET(req: NextRequest) {
   const s3s1 = await runS3S1Jobs(process.env.SUPABASE_PROFILE_ID ?? '');
   // 新聞（看盤資訊，不接策略）：放在帳本工作之後，抓取失敗或逾時都不會影響帳本。
   let news: unknown = null;
-  if (r && await claimPeriodicSlot('news-fetch', 1800)) {
+  // 時段外不花 Redis 指令；帳本工作太久就不抓，避免超過 maxDuration。
+  // cron 每分鐘打一次，每 30 分鐘開頭的 5 分鐘窗口內仍保證能搶到一次。
+  const nowN = Date.now();
+  if (r && nowN % 1_800_000 < 300_000 && nowN - began < 40_000 && await claimPeriodicSlot('news-fetch', 1800)) {
     try {
       news = await runNewsFetch(newsRedisFrom(r), httpFetchText, Date.now());
       console.log(`[news] ${JSON.stringify(news)}`);
