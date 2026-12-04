@@ -16,7 +16,7 @@ const NAV = [
 const UNDER_SETTINGS = ['/settings', '/legacy', '/analysis', '/funnel', '/attribution', '/health-check'];
 
 function isActive(href: string, pathname: string): boolean {
-  if (href === '/') return pathname === '/';
+  if (href === '/') return pathname === '/' || pathname.startsWith('/news');
   if (href === '/settings') return UNDER_SETTINGS.some(p => pathname.startsWith(p));
   return pathname.startsWith(href);
 }

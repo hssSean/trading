@@ -9,9 +9,12 @@ import { useS3Store } from '@/store/useS3Store';
 import { usePriceStore } from '@/store/usePriceStore';
 import { StatusStrip, TodayCard, LiveAccountCard, LivePositionCard, useNow } from '@/components/s3/HomeCards';
 import { Card, Empty, ErrorBox, PageHeader } from '@/components/s3/ui';
+import type { NewsResp } from '@/lib/news/types';
+import { TodayNewsCard } from '@/components/news/NewsCards';
 
 export default function HomePage() {
   const { data, error, loading } = useS3Api<OverviewResp>('/api/s3/overview', 30_000);
+  const news = useS3Api<NewsResp>('/api/news', 300_000);   // 讀不到就不顯示卡片，不影響首頁
   const now = useNow();
   const setNav = useS3Store((s) => s.set);
   const setExtra = usePriceStore((s) => s.setExtraSymbols);
@@ -39,6 +42,7 @@ export default function HomePage() {
           <>
             <StatusStrip heartbeatAt={data.heartbeatAt} meta={data.meta} now={now} />
             <TodayCard today={today} now={now} btcExt={data.snapshot?.btcExt?.[String(today.X - 86_400_000)] ?? null} />
+            {news.data && <TodayNewsCard entries={news.data.items} now={now} />}
             <LiveAccountCard meta={data.meta} />
             <p className="text-[#565E6B] text-[10px] px-1 pt-2">持倉（{data.positions.length}）</p>
             {data.positions.length === 0 ? (
