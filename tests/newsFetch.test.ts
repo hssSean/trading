@@ -24,8 +24,8 @@ const item = (id: string, at: number, source = SRC): NewsItem =>
   ({ id, title: id, summary: '', link: `https://e.com/${id}`, source, publishedAt: at, fetchedAt: at });
 
 describe('NEWS_SOURCES', () => {
-  it('五個中文來源', () => {
-    expect(NEWS_SOURCES.map(s => s.name)).toEqual(['動區動趨', '鏈新聞', '區塊客', 'Odaily', '深潮']);
+  it('四個中文來源', () => {
+    expect(NEWS_SOURCES.map(s => s.name)).toEqual(['動區動趨', '區塊客', 'Odaily', '深潮']);
     expect(NEWS_SOURCES.every(s => s.url.startsWith('https://'))).toBe(true);
   });
 });
@@ -89,8 +89,8 @@ describe('runNewsFetch', () => {
 
   it('快訊來源不會把慢來源擠掉', async () => {
     const r = new FakeRedis();
-    const fast = NEWS_SOURCES[3].name;
-    const slow = NEWS_SOURCES[2].name;
+    const fast = NEWS_SOURCES[2].name;
+    const slow = NEWS_SOURCES[1].name;
     r.kv.set(NEWS_KEYS.items, JSON.stringify([
       ...Array.from({ length: 60 }, (_, i) => item(`f${i}`, NOW - i * 60_000, fast)),
       item('s1', NOW - 20 * H, slow),

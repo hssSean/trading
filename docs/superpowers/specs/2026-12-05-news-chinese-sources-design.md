@@ -20,7 +20,7 @@
 | 名稱（`source` 欄位） | 網址 | 每次則數 |
 |---|---|---|
 | 動區動趨 | `https://www.blocktempo.com/feed/` | 10 |
-| 鏈新聞 | `https://abmedia.io/feed` | 10 |
+| ~~鏈新聞~~ | `https://abmedia.io/feed` | 2026-12-05 上線後從 Vercel 抓失敗（本機正常，多半是 Cloudflare 擋雲端 IP），已拿掉 |
 | 區塊客 | `https://blockcast.it/feed/` | 10 |
 | Odaily | `https://rss.odaily.news/rss/newsflash` | 10 |
 | 深潮 | `https://www.techflowpost.com/rss.aspx` | 50 |
@@ -58,7 +58,7 @@
 **畫面（`NewsCards.tsx`、`/news`）**
 - 刪 `DirTag`、高影響小點、「判讀中」。
 - 每則：標題、來源、多久以前；點開顯示摘要與「看原文 ›」（只在 http(s) 時顯示連結）。
-- `/news` 篩選改成：全部＋每個來源一個選項，選項文字就是 `source` 名稱（動區動趨／鏈新聞／區塊客／Odaily／深潮），用 `Seg` 元件。
+- `/news` 篩選改成：全部＋每個來源一個選項，選項文字就是 `source` 名稱（動區動趨／區塊客／Odaily／深潮），用 `Seg` 元件。
 - 首頁卡片沒有新聞時不顯示（不變）。
 
 ## 刪除
