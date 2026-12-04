@@ -85,7 +85,7 @@ interface NewsLabel {
 - body：`{ labels: [{ id, direction, impact, coins, titleZh, summaryZh }] }`，最多 40 筆。
 - 逐筆驗證（`src/lib/news/validate.ts`，純函數）：id 必須在目前 `news:items` 且尚未有 label（不接受重寫，避免重複推播）；列舉值合法；字串長度上限；coins 每個 ≤ 10 字元。不合格的逐筆略過、回傳在 `rejected` 裡，合格的照收。
 - 合格的一次 `HSET news:labels` 寫入；`news:meta.labeledAt` 更新。
-- 推播：本批合格且 `impact = 'high'` 的，依 `publishedAt` 新到舊，`INCR news:push:<UTC 日>`，計數 ≤ 3 才推。推播給 `SUPABASE_PROFILE_ID`（與 route.ts 其他告警同一人），title `📰 利多`／`📰 利空`／`📰 重大消息`（中性），body = `titleZh`，tag `news`，點擊開 `/news`。
+- 推播：本批合格且 `impact = 'high'` 的，依 `publishedAt` 新到舊，`INCR news:push:<UTC 日>`，計數 ≤ 3 才推。推播給 `SUPABASE_PROFILE_ID`（與 route.ts 其他告警同一人），title `📰 利多`／`📰 利空`／`📰 重大消息`（中性），body = `titleZh`，tag `news-<id>`（每則不同，避免手機上互相覆蓋），點擊開 `/news`。
 - 回 `{ ok, accepted, rejected: [{ id, reason }], pushed }`。
 
 ## 4. Claude 雲端排程（判讀者）
