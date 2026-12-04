@@ -244,9 +244,10 @@ export async function GET(req: NextRequest) {
   // 新聞（看盤資訊，不接策略）：放在帳本工作之後，抓取失敗或逾時都不會影響帳本。
   let news: unknown = null;
   // 時段外不花 Redis 指令；帳本工作太久就不抓，避免超過 maxDuration。
-  // cron 每分鐘打一次，每 30 分鐘開頭的 5 分鐘窗口內仍保證能搶到一次。
+  // 這段在 scan-run-lock（TTL 240 秒）之後，實際約 4～5 分鐘跑一次；
+  // 每 30 分鐘開頭的 10 分鐘窗口內至少會跑到一次（claimPeriodicSlot 保證只抓一次）。
   const nowN = Date.now();
-  if (r && nowN % 1_800_000 < 300_000 && nowN - began < 40_000 && await claimPeriodicSlot('news-fetch', 1800)) {
+  if (r && nowN % 1_800_000 < 600_000 && nowN - began < 40_000 && await claimPeriodicSlot('news-fetch', 1800)) {
     try {
       news = await runNewsFetch(newsRedisFrom(r), httpFetchText, Date.now());
       console.log(`[news] ${JSON.stringify(news)}`);
