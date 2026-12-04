@@ -135,7 +135,7 @@ async function printS3(
     const { loadNews, newsRedisFrom } = await import('../src/lib/news/store');
     const { newsStatusLine } = await import('../src/lib/news/view');
     const n = await loadNews(newsRedisFrom(r));
-    console.log(newsStatusLine(n.items, n.labels, n.meta, Date.now()));
+    console.log(newsStatusLine(n.items, n.meta, Date.now()));
   } catch { /* 新聞讀不到不影響其他診斷 */ }
   try {
     // S1／BR 真倉（跟著帳本下單，src/engine/s1brLive.ts）：真倉 R 與帳本同一筆的 R 並排

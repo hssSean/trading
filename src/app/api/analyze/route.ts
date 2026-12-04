@@ -6,7 +6,7 @@
 //   1. live-runner 停止告警（src/lib/liveRunnerAlert.ts）
 //   2. S3／S1 模擬帳本工作 prep → s3 → s1（src/lib/s3s1/engine.ts）＋分數影子追蹤
 //   3. 研究端每日對帳的告警（src/lib/s3s1/xcheckAlert.ts）＋CTREND 週帳本停擺告警（src/lib/ctrend/view.ts）
-//   4. 新聞抓取（每 30 分鐘，src/lib/news/fetch.ts；判讀在 Claude 雲端排程，見 docs/news-labeler-prompt.md）
+//   4. 新聞抓取（每 30 分鐘，src/lib/news/fetch.ts；中文媒體 RSS，不判讀）
 // POST（App 撈待推訊號）與 DELETE（清鎖、確認回撤停機）是舊策略設定頁在用的小功能，原樣保留。
 import { NextRequest, NextResponse } from 'next/server';
 import { Redis } from '@upstash/redis';

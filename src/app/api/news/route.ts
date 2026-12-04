@@ -3,7 +3,6 @@ import { NextRequest, NextResponse } from 'next/server';
 import { checkUserSession, getRedisOrNull } from '@/lib/apiAuth';
 import { loadNews, newsRedisFrom } from '@/lib/news/store';
 import type { NewsResp } from '@/lib/news/types';
-import { mergeNews } from '@/lib/news/view';
 
 export const dynamic = 'force-dynamic';
 export const maxDuration = 10;
@@ -13,7 +12,7 @@ export async function GET(req: NextRequest) {
   if (!uid) return NextResponse.json({ ok: false, reason: '尚未登入' }, { status: 401 });
   const r = getRedisOrNull();
   if (!r) return NextResponse.json({ ok: false, reason: 'Redis 未設定' }, { status: 500 });
-  const { items, labels, meta } = await loadNews(newsRedisFrom(r));
-  const body: NewsResp = { ok: true, items: mergeNews(items, labels), meta, now: Date.now() };
+  const { items, meta } = await loadNews(newsRedisFrom(r));
+  const body: NewsResp = { ok: true, items, meta, now: Date.now() };
   return NextResponse.json(body);
 }

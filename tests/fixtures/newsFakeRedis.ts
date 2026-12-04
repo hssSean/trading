@@ -4,7 +4,6 @@ import type { NewsRedis } from '@/lib/news/store';
 export class FakeRedis implements NewsRedis {
   kv = new Map<string, string>();
   hashes = new Map<string, Map<string, string>>();
-  ttl = new Map<string, number>();
   calls: string[] = [];
 
   async get(k: string) { this.calls.push(`get ${k}`); return this.kv.get(k) ?? null; }
@@ -21,18 +20,4 @@ export class FakeRedis implements NewsRedis {
     this.hashes.set(k, h);
     return Object.keys(o).length;
   }
-  async hdel(k: string, ...f: string[]) {
-    this.calls.push(`hdel ${k}`);
-    const h = this.hashes.get(k);
-    let n = 0;
-    for (const x of f) if (h?.delete(x)) n++;
-    return n;
-  }
-  async incr(k: string) {
-    this.calls.push(`incr ${k}`);
-    const n = Number(this.kv.get(k) ?? '0') + 1;
-    this.kv.set(k, String(n));
-    return n;
-  }
-  async expire(k: string, s: number) { this.calls.push(`expire ${k}`); this.ttl.set(k, s); return 1; }
 }

@@ -66,6 +66,29 @@ describe('parseFeed', () => {
     const long = `<rss><channel><item><title>T</title><link>https://e.com/l</link><pubDate>Thu, 3 Dec 2026 10:00:00 GMT</pubDate><description>${'a'.repeat(500)}</description></item></channel></rss>`;
     expect(parseFeed(long, 'S', NOW)[0].summary).toHaveLength(300);
   });
+
+  it('中文 RSS：標題原樣、HTML（含實體跳脫的 HTML）去掉、摘要截 300 字、+0000 日期', () => {
+    const long = '市場'.repeat(200);
+    const xml = `<?xml version="1.0" encoding="UTF-8"?><rss version="2.0"><channel><title>區塊客</title>
+<item><title>美國非農意外爆冷、就業減少 6,000 人！比特幣回升至 5.2 萬美元附近</title>
+<link>https://blockcast.it/2026/12/04/us-nonfarm/</link>
+<pubDate>Fri, 04 Dec 2026 13:56:55 +0000</pubDate>
+<description><![CDATA[<p>美國勞工部公布 11 月非農就業<strong>減少 6,000 人</strong>，${long}</p>]]></description></item>
+<item><title>现货黄金日内再次转涨</title>
+<link>https://www.odaily.news/zh-CN/newsflash/542766</link>
+<pubDate>Fri, 04 Dec 2026 16:01:56 GMT</pubDate>
+<description>&lt;p&gt;Odaily星球日报讯 现货黄金日内再次转涨&lt;/p&gt;</description></item>
+</channel></rss>`;
+    const [a, b] = parseFeed(xml, '區塊客', NOW);
+    expect(a.title).toBe('美國非農意外爆冷、就業減少 6,000 人！比特幣回升至 5.2 萬美元附近');
+    expect(a.source).toBe('區塊客');
+    expect(a.publishedAt).toBe(Date.parse('2026-12-04T13:56:55Z'));
+    expect(a.summary.startsWith('美國勞工部公布 11 月非農就業')).toBe(true);
+    expect(a.summary).not.toContain('<');
+    expect(a.summary.length).toBe(300);
+    expect(b.title).toBe('现货黄金日内再次转涨');
+    expect(b.summary).toBe('Odaily星球日报讯 现货黄金日内再次转涨');
+  });
 });
 
 describe('normalizeLink / newsId / cleanText', () => {

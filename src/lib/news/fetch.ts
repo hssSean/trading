@@ -1,17 +1,10 @@
 // 新聞抓取：由 /api/analyze 每 30 分鐘呼叫一次（claimPeriodicSlot('news-fetch', 1800)）。
-// 只抓 RSS、不判讀；判讀由 Claude 雲端排程透過 /api/news/pending、/api/news/label 做。
-// 2026-12-04 實測：5 個來源都能抓，但 CoinDesk 偶爾回 Vercel 防機器人 HTML 頁（parseFeed 會 throw → 算失敗）。
+// 只抓中文加密媒體的 RSS（來源在 sources.ts），不判讀、不翻譯。
+// 來源已不在清單的舊項目（例如 2026-12-04 版的英文來源）在合併時丟掉。
 import { parseFeed } from './parse';
+import { NEWS_SOURCES } from './sources';
 import { parseVal, type NewsRedis } from './store';
 import { ACCEPT_MS, KEEP_MS, MAX_ITEMS, NEWS_KEYS, type NewsItem } from './types';
-
-export const NEWS_SOURCES: { name: string; url: string }[] = [
-  { name: 'CoinDesk', url: 'https://www.coindesk.com/arc/outboundfeeds/rss/' },
-  { name: 'Cointelegraph', url: 'https://cointelegraph.com/rss' },
-  { name: 'The Block', url: 'https://www.theblock.co/rss.xml' },
-  { name: 'Decrypt', url: 'https://decrypt.co/feed' },
-  { name: 'Fed', url: 'https://www.federalreserve.gov/feeds/press_all.xml' },
-];
 
 export async function httpFetchText(url: string): Promise<string> {
   const res = await fetch(url, {
@@ -28,6 +21,7 @@ export async function httpFetchText(url: string): Promise<string> {
 
 export interface FetchResult { added: number; total: number; failed: string[] }
 
+/** 每輪 Redis 指令：GET items、SET items、HSET meta（全部失敗時只有 HSET meta） */
 export async function runNewsFetch(
   redis: NewsRedis,
   fetchText: (url: string) => Promise<string>,
@@ -48,8 +42,9 @@ export async function runNewsFetch(
     return { added: 0, total: -1, failed };
   }
 
+  const names = new Set(NEWS_SOURCES.map((s) => s.name));
   const raw = await redis.get(NEWS_KEYS.items);
-  const existing = raw == null ? [] : parseVal<NewsItem[]>(raw);
+  const existing = (raw == null ? [] : parseVal<NewsItem[]>(raw)).filter((x) => names.has(x.source));
   const byId = new Map(existing.map((x) => [x.id, x]));
   let added = 0;
   for (const it of fresh) {
@@ -61,11 +56,8 @@ export async function runNewsFetch(
     .filter((x) => x.publishedAt >= now - KEEP_MS)
     .sort((a, b) => b.publishedAt - a.publishedAt)
     .slice(0, MAX_ITEMS);
-  const keptIds = new Set(kept.map((x) => x.id));
-  const removed = existing.map((x) => x.id).filter((id) => !keptIds.has(id));
 
   await redis.set(NEWS_KEYS.items, JSON.stringify(kept));
-  if (removed.length) await redis.hdel(NEWS_KEYS.labels, ...removed);
   await redis.hset(NEWS_KEYS.meta, { fetchedAt: now, fetchError: failed.length ? `失敗：${failed.join('、')}` : '', ...okFields });
   return { added, total: kept.length, failed };
 }

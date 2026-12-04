@@ -1,33 +1,19 @@
-// 新聞的畫面計算（純函數）：合併、首頁選 3 則、篩選、時間文字、status 行。
-import { HOUR, type NewsEntry, type NewsItem, type NewsLabel, type NewsMeta } from './types';
+// 新聞的畫面計算（純函數）：首頁選 3 則、依來源篩選、時間文字、status 行。
+import { HOUR, type NewsItem, type NewsMeta } from './types';
 
-export const DISCLAIMER = '標籤是 AI 對新聞內容的判讀，不是價格預測。研究端測過，消息面不能用來過濾 S3／S1 進場。';
+export const DISCLAIMER = '新聞僅供參考。研究端測過，消息面不能用來過濾 S3／S1 進場。';
 
-// 用 hasOwn 查，id 叫 constructor 之類時不會誤判成已判讀
-const labelOf = (labels: Record<string, NewsLabel>, id: string): NewsLabel | null =>
-  Object.hasOwn(labels, id) ? labels[id] : null;
-
-export function mergeNews(items: NewsItem[], labels: Record<string, NewsLabel>): NewsEntry[] {
-  return items.map((x) => ({ ...x, label: labelOf(labels, x.id) }));
+/** 首頁「今日要聞」：24 小時內最新 n 則 */
+export function homePicks(items: NewsItem[], now: number, n = 3): NewsItem[] {
+  return items
+    .filter((e) => e.publishedAt >= now - 24 * HOUR)
+    .sort((a, b) => b.publishedAt - a.publishedAt)
+    .slice(0, n);
 }
 
-const RANK = { high: 0, medium: 1, low: 2 } as const;
-
-export function homePicks(entries: NewsEntry[], now: number, n = 3): NewsEntry[] {
-  const recent = entries.filter((e) => e.publishedAt >= now - 24 * HOUR);
-  const labelled = recent
-    .filter((e) => e.label)
-    .sort((a, b) => RANK[a.label!.impact] - RANK[b.label!.impact] || b.publishedAt - a.publishedAt);
-  const rest = recent.filter((e) => !e.label).sort((a, b) => b.publishedAt - a.publishedAt);
-  return [...labelled, ...rest].slice(0, n);
-}
-
-export type NewsFilter = 'all' | 'high' | 'bull' | 'bear';
-
-export function filterNews(entries: NewsEntry[], f: NewsFilter): NewsEntry[] {
-  if (f === 'all') return entries;
-  if (f === 'high') return entries.filter((e) => e.label?.impact === 'high');
-  return entries.filter((e) => e.label?.direction === f);
+/** source = 'all' 或來源名稱（NEWS_SOURCES 的 name） */
+export function filterNews(items: NewsItem[], source: string): NewsItem[] {
+  return source === 'all' ? items : items.filter((e) => e.source === source);
 }
 
 export function ageText(ms: number): string {
@@ -39,16 +25,13 @@ export function ageText(ms: number): string {
 
 const since = (t: number | null, now: number) => (t == null ? '從未' : ageText(now - t));
 
-export const labelStale = (m: NewsMeta, now: number) => m.labeledAt == null || now - m.labeledAt > 12 * HOUR;
 export const fetchStale = (m: NewsMeta, now: number) => m.fetchedAt == null || now - m.fetchedAt > 2 * HOUR;
 
 export function newsHeaderText(m: NewsMeta, now: number): string {
-  return `抓取 ${since(m.fetchedAt, now)}・判讀 ${since(m.labeledAt, now)}${labelStale(m, now) ? ' ⚠ 判讀排程可能停了' : ''}`;
+  return `抓取 ${since(m.fetchedAt, now)}${fetchStale(m, now) ? ' ⚠ 抓取可能停了' : ''}`;
 }
 
-export function newsStatusLine(items: NewsItem[], labels: Record<string, NewsLabel>, m: NewsMeta, now: number): string {
-  const unl = items.filter((x) => !Object.hasOwn(labels, x.id)).length;
-  const warn = fetchStale(m, now) || labelStale(m, now) ? '⚠ ' : '';
-  const errs = [m.fetchError, m.labelError].filter(Boolean).join('；');
-  return `新聞  ${warn}抓取 ${since(m.fetchedAt, now)}，${items.length} 則（未判讀 ${unl}）；判讀 ${since(m.labeledAt, now)}${errs ? `｜${errs}` : ''}`;
+export function newsStatusLine(items: NewsItem[], m: NewsMeta, now: number): string {
+  const warn = fetchStale(m, now) ? '⚠ ' : '';
+  return `新聞  ${warn}抓取 ${since(m.fetchedAt, now)}，${items.length} 則${m.fetchError ? `｜${m.fetchError}` : ''}`;
 }
