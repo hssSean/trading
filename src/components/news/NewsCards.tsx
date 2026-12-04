@@ -26,7 +26,7 @@ export function NewsRow({ e, now, open = false, onToggle }: { e: NewsEntry; now:
   const coins = e.label?.coins.join('・');
   return (
     <div className="py-2 border-b border-[#141A21] last:border-0">
-      <button onClick={onToggle} className="w-full text-left flex items-start gap-2" disabled={!onToggle}>
+      <button onClick={onToggle} className="w-full text-left flex items-start gap-2" disabled={!onToggle} aria-expanded={onToggle ? open : undefined}>
         <DirTag label={e.label} />
         <span className="min-w-0 flex-1">
           <span className="block text-[#E8ECF1] text-xs leading-5">{title}</span>
@@ -38,7 +38,10 @@ export function NewsRow({ e, now, open = false, onToggle }: { e: NewsEntry; now:
           {e.label && <p className="text-[#B4BCC8] text-[11px] leading-5">{e.label.summaryZh}</p>}
           {e.label && <p className="text-[#565E6B] text-[10px] leading-4">{e.title}</p>}
           {!e.label && e.summary && <p className="text-[#8A94A2] text-[11px] leading-5">{e.summary}</p>}
-          <a href={e.link} target="_blank" rel="noopener noreferrer" className="text-accent text-[11px]">看原文 ›</a>
+          {/* 防禦：只有 http(s) 才渲染連結（擋 javascript:／data:） */}
+          {/^https?:\/\//i.test(e.link) && (
+            <a href={e.link} target="_blank" rel="noopener noreferrer" className="text-accent text-[11px]">看原文 ›</a>
+          )}
         </div>
       )}
     </div>

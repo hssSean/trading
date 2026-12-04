@@ -54,6 +54,14 @@ describe('parseFeed', () => {
     expect(() => parseFeed('<!DOCTYPE html><html><head><title>Vercel Security Checkpoint</title></head></html>', 'S', NOW)).toThrow();
   });
 
+  it('連結不是絕對 http(s)（javascript:、相對路徑）就丟掉，正常 https 保留', () => {
+    const mk = (link: string) =>
+      `<rss><channel><item><title>T</title><link>${link}</link><pubDate>Thu, 3 Dec 2026 10:00:00 GMT</pubDate></item></channel></rss>`;
+    expect(parseFeed(mk('javascript:alert(1)'), 'S', NOW)).toHaveLength(0);
+    expect(parseFeed(mk('/foo'), 'S', NOW)).toHaveLength(0);
+    expect(parseFeed(mk('https://e.com/ok'), 'S', NOW)).toHaveLength(1);
+  });
+
   it('摘要截 300 字', () => {
     const long = `<rss><channel><item><title>T</title><link>https://e.com/l</link><pubDate>Thu, 3 Dec 2026 10:00:00 GMT</pubDate><description>${'a'.repeat(500)}</description></item></channel></rss>`;
     expect(parseFeed(long, 'S', NOW)[0].summary).toHaveLength(300);

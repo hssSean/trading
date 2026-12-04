@@ -63,6 +63,13 @@ function atomLink(v: unknown): string {
 function build(source: string, now: number, title: string, link: string, summary: string, date: string): NewsItem | null {
   const t = cleanText(title), l = link.trim(), p = Date.parse(date.trim());
   if (!t || !l || !Number.isFinite(p)) return null;
+  // 安全：連結會進 <a href>，只收絕對的 http(s) URL（擋 javascript:／data:／相對路徑）
+  try {
+    const proto = new URL(l).protocol;
+    if (proto !== 'http:' && proto !== 'https:') return null;
+  } catch {
+    return null;
+  }
   return { id: newsId(l), title: t, summary: cleanText(summary).slice(0, 300), link: l, source, publishedAt: p, fetchedAt: now };
 }
 
