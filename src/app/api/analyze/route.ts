@@ -6,6 +6,7 @@
 //   1. live-runner 停止告警（src/lib/liveRunnerAlert.ts）
 //   2. S3／S1 模擬帳本工作 prep → s3 → s1（src/lib/s3s1/engine.ts）＋分數影子追蹤
 //   3. 研究端每日對帳的告警（src/lib/s3s1/xcheckAlert.ts）＋CTREND 週帳本停擺告警（src/lib/ctrend/view.ts）
+//   4. 新聞抓取（每 30 分鐘，src/lib/news/fetch.ts；判讀在 Claude 雲端排程，見 docs/news-labeler-prompt.md）
 // POST（App 撈待推訊號）與 DELETE（清鎖、確認回撤停機）是舊策略設定頁在用的小功能，原樣保留。
 import { NextRequest, NextResponse } from 'next/server';
 import { Redis } from '@upstash/redis';
@@ -15,6 +16,8 @@ import { decideXcheckAlert } from '@/lib/s3s1/xcheckAlert';
 import { decideCtrendAlert, type CtrendMeta } from '@/lib/ctrend/view';
 import type { TradingSignal } from '@/types';
 import { sendWebPushToUser } from '@/lib/webpush';
+import { httpFetchText, runNewsFetch } from '@/lib/news/fetch';
+import { newsRedisFrom } from '@/lib/news/store';
 import { decideLiveRunnerHandoff } from '@/lib/liveRunnerHandoff';
 import { decideRunnerAlert } from '@/lib/liveRunnerAlert';
 
@@ -238,8 +241,19 @@ export async function GET(req: NextRequest) {
   const began = Date.now();
   const runner = await checkLiveRunner().catch(e => ({ error: String(e).slice(0, 150) }));
   const s3s1 = await runS3S1Jobs(process.env.SUPABASE_PROFILE_ID ?? '');
+  // 新聞（看盤資訊，不接策略）：放在帳本工作之後，抓取失敗或逾時都不會影響帳本。
+  let news: unknown = null;
+  if (r && await claimPeriodicSlot('news-fetch', 1800)) {
+    try {
+      news = await runNewsFetch(newsRedisFrom(r), httpFetchText, Date.now());
+      console.log(`[news] ${JSON.stringify(news)}`);
+    } catch (e) {
+      console.error('[news] fetch failed:', String(e).slice(0, 200));
+      news = { error: String(e).slice(0, 150) };
+    }
+  }
   console.log(`[analyze] ${Date.now() - began}ms runner=${JSON.stringify(runner)}`);
-  return NextResponse.json({ ok: true, analyzedAt: new Date().toISOString(), runner, s3s1 });
+  return NextResponse.json({ ok: true, analyzedAt: new Date().toISOString(), runner, s3s1, news });
 }
 
 // ── POST — 回傳待推訊號給 App 自動記帳（舊策略；現在不會再有新的） ──────
