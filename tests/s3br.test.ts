@@ -115,7 +115,7 @@ describe('stepAccount：BR 做空', () => {
 describe('dueS3S1Job：br 排在 s1 之後', () => {
   const X = T0 + 10 * DAY;
   it('s1 記完才輪到 br；br 記完就沒事', () => {
-    const m: Record<string, unknown> = { 'prep.lastDay': X, 's3.lastRunDay': X, 's1.lastT': X - H12 };
+    const m: Record<string, unknown> = { 'prep.lastDay': X, 's3.lastRunDay': X, 's1.lastT': X - H12, 'sq.lastT': X };   // sq 已記到最新，這裡只看 s1／br
     expect(dueS3S1Job(m, X + H + 6 * 60_000)).toBe('s1');
     m['s1.lastT'] = X;
     expect(dueS3S1Job(m, X + H + 6 * 60_000)).toBe('br');

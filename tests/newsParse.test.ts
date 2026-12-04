@@ -3,7 +3,7 @@ import { cleanText, newsId, normalizeLink, parseFeed } from '@/lib/news/parse';
 
 const NOW = Date.parse('2026-12-04T08:00:00Z');
 
-const RSS = `﻿<?xml version="1.0" encoding="utf-8"?>
+const RSS = `FEFF<?xml version="1.0" encoding="utf-8"?>
 <rss version="2.0"><channel><title>X</title>
 <item>
   <title>Bitcoin &amp; Ether rally after ETF news</title>

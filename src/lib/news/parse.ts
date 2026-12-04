@@ -72,7 +72,7 @@ const children = (parent: unknown, key: string): Node[] =>
   parent && typeof parent === 'object' && Array.isArray((parent as Node)[key]) ? ((parent as Node)[key] as Node[]) : [];
 
 export function parseFeed(xml: string, source: string, now: number): NewsItem[] {
-  const doc = parser.parse(xml.replace(/^﻿/, '')) as { rss?: unknown; feed?: unknown } | null;
+  const doc = parser.parse(xml.replace(/^FEFF/, '')) as { rss?: unknown; feed?: unknown } | null;
   if (doc?.rss !== undefined) {
     const items = children(doc.rss && typeof doc.rss === 'object' ? (doc.rss as Node).channel : null, 'item');
     return items
