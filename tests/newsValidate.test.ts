@@ -52,6 +52,8 @@ describe('checkNewsSecret', () => {
     expect(checkNewsSecret(null, 's3cret')).toBe('bad');
     expect(checkNewsSecret('Bearer wrong', 's3cret')).toBe('bad');
     expect(checkNewsSecret('Bearer s3cret', 's3cret')).toBe('ok');
-    expect(checkNewsSecret('bearer   s3cret', 's3cret')).toBe('ok');
+    expect(checkNewsSecret('Bearer   s3cret', 's3cret')).toBe('ok');
+    expect(checkNewsSecret('s3cret', 's3cret')).toBe('bad');
+    expect(checkNewsSecret('bearer s3cret', 's3cret')).toBe('bad');
   });
 });

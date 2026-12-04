@@ -4,7 +4,7 @@ import { getRedisOrNull } from '@/lib/apiAuth';
 import { checkNewsSecret } from '@/lib/news/auth';
 import { applyLabels } from '@/lib/news/label';
 import { newsRedisFrom } from '@/lib/news/store';
-import { sendWebPushToUser } from '@/lib/webpush';
+import { sendWebPushToUser, type WebPushPayload } from '@/lib/webpush';
 
 export const dynamic = 'force-dynamic';
 export const maxDuration = 20;
@@ -18,7 +18,9 @@ export async function POST(req: NextRequest) {
   let body: unknown;
   try { body = await req.json(); } catch { return NextResponse.json({ ok: false, reason: 'body 不是 JSON' }, { status: 400 }); }
   const profileId = process.env.SUPABASE_PROFILE_ID ?? '';
-  const res = await applyLabels(newsRedisFrom(r), body, (p) => sendWebPushToUser(profileId, p), Date.now());
+  // 沒設 profile 就不推播，也不消耗每日額度
+  const push = profileId ? (p: WebPushPayload) => sendWebPushToUser(profileId, p) : null;
+  const res = await applyLabels(newsRedisFrom(r), body, push, Date.now());
   if (!res.ok) return NextResponse.json({ ...res, reason: res.error }, { status: 400 });
   console.log(`[news] label accepted=${res.accepted} rejected=${res.rejected.length} pushed=${res.pushed}`);
   return NextResponse.json(res);

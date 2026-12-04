@@ -7,7 +7,7 @@ import { validateLabels } from './validate';
 export const PUSH_DAILY_MAX = 3;
 
 export function pendingList(items: NewsItem[], labels: Record<string, NewsLabel>, max = BATCH_MAX): NewsItem[] {
-  return items.filter((x) => !labels[x.id]).slice(0, max);
+  return items.filter((x) => !Object.hasOwn(labels, x.id)).slice(0, max);
 }
 
 export function pushPayload(id: string, l: NewsLabel): WebPushPayload {
@@ -26,11 +26,12 @@ export interface ApplyResult {
 export async function applyLabels(
   redis: NewsRedis,
   body: unknown,
-  push: (p: WebPushPayload) => Promise<unknown>,
+  push: ((p: WebPushPayload) => Promise<unknown>) | null, // null = 不推播（不佔每日額度）
   now: number,
 ): Promise<ApplyResult> {
   const { items, labels } = await loadNews(redis);
-  const pendingIds = new Set(items.filter((x) => !labels[x.id]).map((x) => x.id));
+  // 假設：只有單一排程呼叫；並行時可能重寫同一則，每日推播總數仍受 INCR 上限
+  const pendingIds = new Set(items.filter((x) => !Object.hasOwn(labels, x.id)).map((x) => x.id));
   const v = validateLabels(body, pendingIds, now);
   if (v.error) return { ok: false, error: v.error, accepted: 0, rejected: [], pushed: 0 };
 
@@ -44,12 +45,16 @@ export async function applyLabels(
   const high = v.accepted.filter((a) => a.label.impact === 'high').sort((a, b) => (at.get(b.id) ?? 0) - (at.get(a.id) ?? 0));
   const key = NEWS_KEYS.push(new Date(now).toISOString().slice(0, 10));
   let pushed = 0;
-  for (const a of high) {
+  for (const a of push ? high : []) {
     const n = await redis.incr(key);
     if (n === 1) await redis.expire(key, 2 * 86_400);
     if (n > PUSH_DAILY_MAX) break;
-    await push(pushPayload(a.id, a.label));
-    pushed++;
+    try {
+      await push!(pushPayload(a.id, a.label));
+      pushed++;
+    } catch (e) {
+      console.error(`[news] push failed id=${a.id}`, e instanceof Error ? e.message : e);
+    }
   }
   return { ok: true, accepted: v.accepted.length, rejected: v.rejected, pushed };
 }

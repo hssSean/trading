@@ -24,6 +24,11 @@ describe('pendingList', () => {
     expect(pendingList(items, labels).map(x => x.id)).toEqual(['a', 'c']);
     expect(pendingList(items, {}, 2).map(x => x.id)).toEqual(['a', 'b']);
   });
+
+  it('id 是 constructor 之類原型屬性名時不當成已判讀', () => {
+    const items = [item('constructor', NOW), item('toString', NOW - H)];
+    expect(pendingList(items, {}).map(x => x.id)).toEqual(['constructor', 'toString']);
+  });
 });
 
 describe('applyLabels', () => {
@@ -61,6 +66,24 @@ describe('applyLabels', () => {
     expect(pushed).toHaveLength(0);
     await applyLabels(r, { labels: [lab('b', 'high', 'bear')] }, push, Date.parse('2026-12-05T00:10:00Z'));
     expect(pushed).toHaveLength(1);
+  });
+
+  it('push 丟錯：後面的高影響照推、函數不 reject、標籤已寫入', async () => {
+    const { r, pushed } = setup(['a', 'b']);
+    let calls = 0;
+    const push = async (p: WebPushPayload) => { if (calls++ === 0) throw new Error('boom'); pushed.push(p); };
+    const res = await applyLabels(r, { labels: [lab('a', 'high', 'bull'), lab('b', 'high', 'bull')] }, push, NOW);
+    expect(res).toMatchObject({ ok: true, accepted: 2, pushed: 1 });
+    expect(pushed).toHaveLength(1);
+    expect(r.hashes.get(NEWS_KEYS.labels)!.has('a')).toBe(true);
+    expect(r.kv.get(NEWS_KEYS.push('2026-12-04'))).toBe('2');
+  });
+
+  it('push 為 null：寫標籤但不推播、不動每日計數', async () => {
+    const { r } = setup(['a']);
+    const res = await applyLabels(r, { labels: [lab('a', 'high', 'bull')] }, null, NOW);
+    expect(res).toMatchObject({ ok: true, accepted: 1, pushed: 0 });
+    expect(r.kv.has(NEWS_KEYS.push('2026-12-04'))).toBe(false);
   });
 
   it('body 錯 → ok false，不寫入', async () => {

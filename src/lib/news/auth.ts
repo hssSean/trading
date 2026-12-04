@@ -3,7 +3,8 @@ import { timingSafeEqual } from 'crypto';
 
 export function checkNewsSecret(header: string | null, secret: string | undefined): 'ok' | 'missing' | 'bad' {
   if (!secret) return 'missing';
-  const got = (header ?? '').replace(/^Bearer\s+/i, '').trim();
+  if (header !== null && !header.startsWith('Bearer ')) return 'bad';
+  const got = (header ?? '').replace(/^Bearer\s+/, '').trim();
   const a = Buffer.from(got), b = Buffer.from(secret);
   return a.length === b.length && timingSafeEqual(a, b) ? 'ok' : 'bad';
 }
