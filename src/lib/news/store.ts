@@ -1,5 +1,6 @@
 // 新聞的 Redis 存取。邏輯只依賴 NewsRedis 這個小介面，測試用 tests/fixtures/newsFakeRedis.ts。
 import type { Redis } from '@upstash/redis';
+import { NEWS_SOURCES } from './sources';
 import { NEWS_KEYS, type NewsItem, type NewsMeta } from './types';
 
 export interface NewsRedis {
@@ -29,8 +30,10 @@ const num = (v: unknown): number | null => {
 export function parseMeta(raw: Record<string, unknown> | null): NewsMeta {
   const m = raw ?? {};
   const sourceOk: Record<string, number> = {};
+  const names = new Set(NEWS_SOURCES.map((s) => s.name));
   for (const [k, v] of Object.entries(m)) {
-    if (k.startsWith('ok:')) { const n = num(v); if (n != null) sourceOk[k.slice(3)] = n; }
+    // 只收目前來源清單裡的（舊版英文來源的 ok:CoinDesk 等不留）
+    if (k.startsWith('ok:') && names.has(k.slice(3))) { const n = num(v); if (n != null) sourceOk[k.slice(3)] = n; }
   }
   return {
     fetchedAt: num(m.fetchedAt),

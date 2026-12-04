@@ -3,6 +3,7 @@ import { runNewsFetch } from '@/lib/news/fetch';
 import { NEWS_SOURCES } from '@/lib/news/sources';
 import { NEWS_KEYS, type NewsItem } from '@/lib/news/types';
 import { newsId } from '@/lib/news/parse';
+import { parseMeta } from '@/lib/news/store';
 import { FakeRedis } from './fixtures/newsFakeRedis';
 
 const NOW = Date.parse('2026-12-05T08:00:00Z');
@@ -26,6 +27,13 @@ describe('NEWS_SOURCES', () => {
   it('五個中文來源', () => {
     expect(NEWS_SOURCES.map(s => s.name)).toEqual(['動區動趨', '鏈新聞', '區塊客', 'Odaily', '深潮']);
     expect(NEWS_SOURCES.every(s => s.url.startsWith('https://'))).toBe(true);
+  });
+});
+
+describe('parseMeta', () => {
+  it('只收目前來源清單裡的 ok:<名稱>', () => {
+    const m = parseMeta({ 'ok:CoinDesk': '1', [`ok:${NEWS_SOURCES[0].name}`]: '2' });
+    expect(m.sourceOk).toEqual({ [NEWS_SOURCES[0].name]: 2 });
   });
 });
 
@@ -72,11 +80,26 @@ describe('runNewsFetch', () => {
     expect(res.total).toBe(1);
   });
 
-  it('最多保留 150 則', async () => {
+  it('每個來源最多保留 30 則', async () => {
     const r = new FakeRedis();
     r.kv.set(NEWS_KEYS.items, JSON.stringify(Array.from({ length: 160 }, (_, i) => item(`i${i}`, NOW - i * 60_000))));
     const res = await runNewsFetch(r, fetcher({}), NOW);
-    expect(res.total).toBe(150);
+    expect(res.total).toBe(30);
+  });
+
+  it('快訊來源不會把慢來源擠掉', async () => {
+    const r = new FakeRedis();
+    const fast = NEWS_SOURCES[3].name;
+    const slow = NEWS_SOURCES[2].name;
+    r.kv.set(NEWS_KEYS.items, JSON.stringify([
+      ...Array.from({ length: 60 }, (_, i) => item(`f${i}`, NOW - i * 60_000, fast)),
+      item('s1', NOW - 20 * H, slow),
+      item('s2', NOW - 21 * H, slow),
+    ]));
+    await runNewsFetch(r, fetcher({}), NOW);
+    const saved = JSON.parse(r.kv.get(NEWS_KEYS.items)!) as NewsItem[];
+    expect(saved.filter(x => x.source === fast)).toHaveLength(30);
+    expect(saved.filter(x => x.source === slow)).toHaveLength(2);
   });
 
   it('單一來源失敗不影響其他，記在 fetchError', async () => {

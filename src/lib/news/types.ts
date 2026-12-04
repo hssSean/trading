@@ -37,3 +37,5 @@ export const KEEP_MS = 72 * HOUR;
 /** 只收發布 48 小時內的 */
 export const ACCEPT_MS = 48 * HOUR;
 export const MAX_ITEMS = 150;
+/** 每個來源最多保留幾則；快訊來源不會把慢來源擠掉。5 個來源 × 30 = 150 */
+export const MAX_PER_SOURCE = 30;

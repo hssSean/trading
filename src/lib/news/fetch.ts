@@ -4,7 +4,7 @@
 import { parseFeed } from './parse';
 import { NEWS_SOURCES } from './sources';
 import { parseVal, type NewsRedis } from './store';
-import { ACCEPT_MS, KEEP_MS, MAX_ITEMS, NEWS_KEYS, type NewsItem } from './types';
+import { ACCEPT_MS, KEEP_MS, MAX_ITEMS, MAX_PER_SOURCE, NEWS_KEYS, type NewsItem } from './types';
 
 export async function httpFetchText(url: string): Promise<string> {
   const res = await fetch(url, {
@@ -52,10 +52,14 @@ export async function runNewsFetch(
     byId.set(it.id, it.publishedAt > now ? { ...it, publishedAt: now } : it); // 未來時間夾到現在
     added++;
   }
-  const kept = Array.from(byId.values())
-    .filter((x) => x.publishedAt >= now - KEEP_MS)
-    .sort((a, b) => b.publishedAt - a.publishedAt)
-    .slice(0, MAX_ITEMS);
+  // 先依來源各留最新 MAX_PER_SOURCE 則（快訊來源不擠掉慢來源），再合併排序，總數仍有 MAX_ITEMS 保險
+  const bySource = new Map<string, NewsItem[]>();
+  for (const x of Array.from(byId.values()).filter((x) => x.publishedAt >= now - KEEP_MS).sort((a, b) => b.publishedAt - a.publishedAt)) {
+    const list = bySource.get(x.source) ?? [];
+    if (list.length < MAX_PER_SOURCE) list.push(x);
+    bySource.set(x.source, list);
+  }
+  const kept = Array.from(bySource.values()).flat().sort((a, b) => b.publishedAt - a.publishedAt).slice(0, MAX_ITEMS);
 
   await redis.set(NEWS_KEYS.items, JSON.stringify(kept));
   await redis.hset(NEWS_KEYS.meta, { fetchedAt: now, fetchError: failed.length ? `失敗：${failed.join('、')}` : '', ...okFields });

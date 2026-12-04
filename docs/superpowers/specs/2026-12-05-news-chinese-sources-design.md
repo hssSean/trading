@@ -39,6 +39,7 @@
 - `NEWS_SOURCES` 換成上表五個。
 - 合併時只保留 `source` 在目前 `NEWS_SOURCES` 名稱裡的舊項目：已存在 Redis 的英文新聞下一輪自動清掉，不需手動刪鍵。
 - 拿掉修剪時 `HDEL news:labels` 那一步（不再有標籤）。每輪 Redis 指令變成 GET、SET、HSET meta 共 3 個。
+- 每個來源最多保留 30 則（MAX_PER_SOURCE），總數上限仍 150：中文快訊來源每小時十幾則，全體一起截斷會把慢來源擠掉（2026-12-05 最終審查）。
 
 **型別與儲存（`types.ts`、`store.ts`）**
 - 刪 `NewsLabel`、`Direction`、`Impact`、`NEWS_KEYS.labels`、`NEWS_KEYS.push`、`BATCH_MAX`。
