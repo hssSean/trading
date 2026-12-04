@@ -130,6 +130,13 @@ async function printS3(
     const cm = await r.get('ctrend:meta');
     console.log(ctrendStatusLine(cm ? parse<import('../src/lib/ctrend/view').CtrendMeta>(cm) : null, Date.now()));
   } catch { /* CTREND 讀不到不影響其他診斷 */ }
+  // 新聞（看盤資訊，不接策略）：抓取 > 2 小時或判讀 > 12 小時標 ⚠
+  try {
+    const { loadNews, newsRedisFrom } = await import('../src/lib/news/store');
+    const { newsStatusLine } = await import('../src/lib/news/view');
+    const n = await loadNews(newsRedisFrom(r));
+    console.log(newsStatusLine(n.items, n.labels, n.meta, Date.now()));
+  } catch { /* 新聞讀不到不影響其他診斷 */ }
   try {
     // S1／BR 真倉（跟著帳本下單，src/engine/s1brLive.ts）：真倉 R 與帳本同一筆的 R 並排
     const [sm, sp, sd, l1, l2] = await Promise.all(['s1br-live:meta', 's1br-live:pos', 's1br-live:done', 's3s1:s1:done', 's3s1:br:done']
