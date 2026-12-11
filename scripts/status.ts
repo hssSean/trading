@@ -131,6 +131,14 @@ async function printS3(
     console.log(ctrendStatusLine(cm ? parse<import('../src/lib/ctrend/view').CtrendMeta>(cm) : null, Date.now()));
   } catch { /* CTREND 讀不到不影響其他診斷 */ }
   try {
+    // 帳戶層級風控（live-runner 每次開倉前寫 portfolio:meta.last）
+    const pm = (await r.hgetall<Record<string, unknown>>('portfolio:meta')) ?? {};
+    const last = pm.last ? parse<{ at: number; cand: string; ok: boolean; reason: string | null; enforce: boolean; totalRisk: number; sideRisk: number; corrRisk: number; drawdown: number }>(pm.last) : null;
+    console.log(last
+      ? `帳戶層級風控（${last.enforce ? '執行中' : '影子模式，PORTFOLIO_* 沒設'}）  最後一次 ${new Date(last.at).toISOString().slice(0, 16)} ${last.cand} ${last.ok ? '✅ 過' : `${last.enforce ? '⛔ 擋' : '⚠ 會擋'}：${last.reason}`}｜總 ${(last.totalRisk * 100).toFixed(1)}% 同向 ${(last.sideRisk * 100).toFixed(1)}% 相關 ${(last.corrRisk * 100).toFixed(1)}% 回撤 ${(last.drawdown * 100).toFixed(1)}%（高點 ${Number(pm.peak ?? 0).toFixed(0)}）`
+      : '帳戶層級風控  還沒判斷過（live-runner 更新後，第一筆開倉前會寫）');
+  } catch { /* 讀不到不影響其他診斷 */ }
+  try {
     // 靜默失效健康檢查（route.ts 每 3 小時算一次存 health:last；這裡直接重算，不等）
     const { healthFindings } = await import('../src/lib/health/health');
     const X = Math.floor(Date.now() / 86_400_000) * 86_400_000;

@@ -22,6 +22,7 @@
 import type { Bar, FundingPoint } from '../lib/s3s1/rules';
 import { DAY, H, FUNDING_MAX, BREADTH_MAX, MIN_RISK_FRAC, S3_TH, dailyFeatures, fundingAt, idxOf, s3Score } from '../lib/s3s1/rules';
 import type { PrepSnapshot } from '../lib/s3s1/engine';
+import type { RiskPos } from './portfolioGuard';
 
 export type Leg = 'A' | 'B';
 export const LEG_KEYS: Leg[] = ['A', 'B'];
@@ -315,6 +316,8 @@ export interface S3aCtx {
     /** 單一部位名目（A＋B 合計數量 × 現價）超過這個數 → 這筆不做 */
     maxNotionalUsdt?: number;
   };
+  /** 帳戶層級風控（src/engine/portfolioGuard.ts，live-runner 組）：下單前問全帳戶；沒給 = 不檢查 */
+  portfolio?: (cand: RiskPos) => Promise<{ ok: boolean; reason: string | null }>;
 }
 
 const LOSS_INCOME_TYPES = new Set(['REALIZED_PNL', 'COMMISSION', 'FUNDING_FEE']);
@@ -612,6 +615,10 @@ export async function runS3aLive(ctx: S3aCtx): Promise<void> {
         sig.legs = {};
         log(`${tag}：名目 ${(total * px).toFixed(0)} USDT 超過單筆上限 ${maxNotional}（止損距離 ${(dist * 100).toFixed(2)}%），不做`);
         continue;
+      }
+      if (ctx.portfolio) {
+        const g = await ctx.portfolio({ strategy: 's3', symbol: c.symbol, side: 1, riskUsdt: total * Math.max(0, px - c.stop) });
+        if (!g.ok) { sig.legs = {}; log(`${tag}：帳戶層級風控：${g.reason}，不做`); continue; }
       }
       const lev = leverageFor(px, c.stop);
       if (!ctx.dryRun) {

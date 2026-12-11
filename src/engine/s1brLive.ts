@@ -8,6 +8,7 @@
 //   - 該幣已有部位或掛單（S3、手動、另一策略）→ 不進場。
 // 狀態在記憶體（SbState），有變動才寫 Redis s1br-live:*；帳本 5 分鐘讀一次（Upstash 指令數）。
 import { floorTo, ceilTo, roundTick, confirmEntry, type Fill } from './s3aLive';
+import type { RiskPos } from './portfolioGuard';
 
 export type SbAcct = 's1' | 'br';
 const H = 3_600_000;
@@ -132,6 +133,8 @@ export interface SbCtx {
   dryRun: boolean; now: number;
   maxNotionalUsdt?: number;
   entryConfirmWaitMs?: number;
+  /** 帳戶層級風控（src/engine/portfolioGuard.ts）：下單前問全帳戶；沒給 = 不檢查 */
+  portfolio?: (cand: RiskPos) => Promise<{ ok: boolean; reason: string | null }>;
 }
 /** live-runner 持有的記憶體狀態 */
 export interface SbState {
@@ -247,6 +250,10 @@ async function enter(ctx: SbCtx, st: SbState, l: LedgerPos, equity: number,
   const sz = sizeSb(equity, px, l.stop, side, { stepSize: flt.stepSize, minQty: flt.minQty ?? 0, minNotional: flt.minNotional });
   if ('skip' in sz) return logSkip(l, sz.skip);
   if (ctx.maxNotionalUsdt != null && sz.qty * px > ctx.maxNotionalUsdt) return logSkip(l, `名目 ${(sz.qty * px).toFixed(0)} > 上限 ${ctx.maxNotionalUsdt}`);
+  if (ctx.portfolio) {
+    const g = await ctx.portfolio({ strategy: l.acct, symbol: l.symbol, side, riskUsdt: sz.qty * Math.max(0, side * (px - l.stop)) });
+    if (!g.ok) return logSkip(l, `帳戶層級風控：${g.reason}`);
+  }
   const tag = `${TAG[l.acct]} ${coin(l.symbol)}`;
   if (ctx.dryRun) {
     ctx.log(`   [試跑] ${tag} 會${side === 1 ? '做多' : '做空'} ${sz.qty} @≈${fmt(px)}，止損 ${fmt(l.stop)}（帳本進場 ${fmt(l.entry)}）`);

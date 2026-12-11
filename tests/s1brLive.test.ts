@@ -187,6 +187,16 @@ describe('runS1BrLive', () => {
     expect(store.list.length).toBe(n);
     expect(Object.keys(store.h['s1br-dry:pos'])).toEqual(['XUSDT:1']);
   });
+  it('帳戶層級風控擋下 → 不下單、記 skip', async () => {
+    const ex = fakeEx();
+    const store = memStore(ledgerKey('s1', { id: 'XUSDT:1', symbol: 'XUSDT', entryT: T0, stop: 90, entry: 99 }));
+    const seen: number[] = [];
+    const ctx = { ...ctxOf(ex.c, store, T0 + H), portfolio: async (c: { riskUsdt: number }) => { seen.push(c.riskUsdt); return { ok: false, reason: '帳戶總風險 30% > 15%' }; } };
+    await runS1BrLive(ctx, newSbState());
+    expect(ex.placed).toEqual([]);
+    expect(seen).toEqual([100]); // 10 顆 ×（100 − 90）
+    expect(JSON.parse(store.list[0]).reason).toMatch(/帳戶層級風控/);
+  });
   it('該幣已有部位（例如 S3）→ 不進場、記 skip', async () => {
     const ex = fakeEx({ otherPos: 'XUSDT' });
     const store = memStore(ledgerKey('s1', { id: 'XUSDT:1', symbol: 'XUSDT', entryT: T0, stop: 90, entry: 99 }));

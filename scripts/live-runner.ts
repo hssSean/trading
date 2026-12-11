@@ -47,6 +47,8 @@ import { findOrphanEntryOrders } from '../src/lib/orphanEntry';
 import { sendWebPushToUser } from '../src/lib/webpush';
 import { runS3aLive } from '../src/engine/s3aLive';
 import { runS1BrLive, newSbState, type SbState } from '../src/engine/s1brLive';
+import { makePortfolioCheck } from '../src/engine/portfolioLive';
+import { limitsFromEnv } from '../src/engine/portfolioGuard';
 import { runPrep } from '../src/lib/s3s1/engine';
 import { binanceS3S1Deps } from '../src/lib/s3s1/deps';
 import { fetchClosedBars, fetchFundingHistory } from '../src/api/binance';
@@ -62,6 +64,18 @@ if (isLive) {
 /** 絕對金額的硬閘（見 s3aLive.ts S3aCtx.limits）。沒設或不是正數 = 不檢查 */
 const posNum = (v: string | undefined) => { const n = Number(v); return Number.isFinite(n) && n > 0 ? n : undefined; };
 const S3_LIMITS = { maxDailyLossUsdt: posNum(process.env.S3_MAX_DAILY_LOSS_USDT), maxNotionalUsdt: posNum(process.env.S3_MAX_NOTIONAL_USDT) };
+/** 帳戶層級風控上限（src/engine/portfolioGuard.ts）：PORTFOLIO_MAX_RISK／_SIDE_RISK／_CORR_RISK／_DD／_RHO。都沒設 = 影子模式（只記錄會擋、不擋；主網必設） */
+const PORTFOLIO_LIMITS = limitsFromEnv(process.env);
+// 只建一次：影子模式「同一個原因只推播一次」的狀態要跨輪保留
+let portfolioCheck: ReturnType<typeof makePortfolioCheck> | null = null;
+const portfolioFor = (binance: BinanceFuturesClient, redis: Redis, userId: string) => (portfolioCheck ??= makePortfolioCheck({
+  store: redis,
+  equity: async () => { const b = (await binance.getBalance()).find(x => x.asset === 'USDT'); return b ? +b.balance : 0; },
+  limits: PORTFOLIO_LIMITS,
+  log: msg => console.log(`[${nowStr()}]${msg}`),
+  notify: async (title, body) => { await sendWebPushToUser(userId, { title, body, tag: 'portfolio' }).catch(() => undefined); },
+  now: () => Date.now(),
+}));
 
 const CYCLE_MS = 15_000;
 // 2026-08-23：TTL 240 秒、60 秒寫一次（原本每 15 秒寫、TTL 90 秒，一天吃掉 11,520 次 Redis 指令，
@@ -223,6 +237,7 @@ async function runS3aCycle(binance: BinanceFuturesClient, redis: Redis, userId: 
     killSwitch: false,
     now: Date.now(),
     limits: S3_LIMITS,
+    portfolio: portfolioFor(binance, redis, userId),
   });
 }
 
@@ -250,6 +265,7 @@ async function runS1BrCycle(binance: BinanceFuturesClient, redis: Redis, userId:
       dryRun: process.env.S1BR_DRY_RUN === '1',
       now: Date.now(),
       maxNotionalUsdt: S3_LIMITS.maxNotionalUsdt,
+      portfolio: portfolioFor(binance, redis, userId),
     }, s1brState);
   } catch (e) {
     s1brState = newSbState(); // 狀態可能只更新一半：下一輪從 Redis 重新載入
@@ -295,6 +311,7 @@ async function main() {
   const userId = process.env.TRADING_USER_ID;
 
   console.log(`[${nowStr()}] live-runner 啟動（testnet，${CYCLE_MS / 1000}秒/輪，會真的下單）`);
+  console.log(`[${nowStr()}] 帳戶層級風控：${PORTFOLIO_LIMITS ? JSON.stringify(PORTFOLIO_LIMITS) : '未設定（影子模式：只記錄會擋、不擋；主網必設 PORTFOLIO_*）'}`);
   console.log(`[${nowStr()}] 絕對金額上限：單日虧損 ${S3_LIMITS.maxDailyLossUsdt ?? '未設定'}、單筆名目 ${S3_LIMITS.maxNotionalUsdt ?? '未設定'}（USDT；testnet 可不設，主網必設）`);
   // 啟動檢查（2026-11-11）：帳戶設定由程式驗證，不依賴「帳戶剛好是對的」。
   // 雙向持倉模式下 S3 的單（沒帶 positionSide、止損 reduceOnly）全部會被拒——不 exit：

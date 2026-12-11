@@ -124,7 +124,7 @@ describe('線上當下 vs 歷史回放', () => {
     const minSig = (a: string) => Math.min(...online.logs(a).map((x: { signalT: number }) => x.signalT));
     const keep = Object.fromEntries(Object.entries(meta).filter(([k]) => k.startsWith('listing') || k.startsWith('trackStart')));
     await replay.hset('s3s1:meta', keep);
-    for (const [k, v] of online.kv) if (!k.startsWith('s3s1:prep:')) replay.kv.set(k, v);
+    for (const [k, v] of Array.from(online.kv)) if (!k.startsWith('s3s1:prep:')) replay.kv.set(k, v);
     for (const a of ['s1', 'br', 'sq', 'ds']) await replay.hset('s3s1:meta', { [`${a}.lastT`]: String(minSig(a)) });
     clock.now = END + 10 * 60_000;
     const prepR = await runPrep(replay, deps, clock.now);
@@ -133,7 +133,7 @@ describe('線上當下 vs 歷史回放', () => {
     await runDS(replay, deps, clock.now, 24 * 7);
 
     // 幣池：每一天兩邊相同且不空
-    for (const [k, v] of online.kv) {
+    for (const [k, v] of Array.from(online.kv)) {
       if (!k.startsWith('s3s1:prep:')) continue;
       const a = JSON.parse(v as string), b = JSON.parse((await replay.get(k)) as string ?? 'null');
       const d = k.split(':')[2];
