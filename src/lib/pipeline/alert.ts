@@ -1,0 +1,69 @@
+// 策略晉級流程（研究端 C:\trading_stratage\pipeline，每週一跟「研究端新資料追蹤」一起跑）的推播判斷。
+//
+// 研究端寫兩個 Redis key：
+//   pipeline:state   JSON：{ at, weeklyAt, nTrials, versions: { "<家族>@<版本>": { stage, risk_factor, paperN, ... } } }
+//   pipeline:notify  list（LPUSH，新的在前）：{ at, kind, id, msg }
+// kind：validated／rejected／ready_for_approval／paper_failed／paused／risk_change。
+// route.ts 每小時看一次，把 at > 上次推播時間的通知推出去；超過 9 天沒跑就提醒一次。
+// 這裡只負責通知：上線永遠要使用者在研究端親手 `python -m pipeline.cli approve`，App 不下任何單。
+//
+// 2026-12-12 建立。
+
+export const PIPELINE_STALE_MS = 9 * 86_400_000;
+
+export interface PipelineNotice { at: number; kind: string; id: string; msg: string }
+export interface PipelineVersion {
+  stage: string; risk_factor: number | null; paperN: number | null; paperMeanR: number | null; paperNeed: number;
+  liveN: number | null; liveMeanR: number | null; failed: string[] | null; note: string | null;
+}
+export interface PipelineState { at: number; weeklyAt: number | null; nTrials: number; versions: Record<string, PipelineVersion> }
+
+const parse = <T>(v: unknown): T | null => {
+  try { return (typeof v === 'string' ? JSON.parse(v) : v) as T; } catch { return null; }
+};
+
+export function parsePipelineState(raw: unknown): PipelineState | null {
+  const s = raw == null ? null : parse<PipelineState>(raw);
+  return s && typeof s.at === 'number' && s.versions ? s : null;
+}
+
+const TITLE: Record<string, string> = {
+  ready_for_approval: '✅ 策略達標，等你核准',
+  paper_failed: '❌ 紙上帳本跌出回測區間',
+  paused: '🔴 實盤跌出回測區間，已暫停',
+  risk_change: '⚠ 策略風險倍數改變',
+  validated: '🧪 新策略通過驗證，上紙上帳本',
+  rejected: '🧪 新策略沒通過驗證',
+};
+
+/** 要推的通知（舊到新）與新的「已推到」時間 */
+export function decidePipelinePush(list: unknown[], sentAt: number): { push: { title: string; body: string; tag: string }[]; newSentAt: number } {
+  const items = list.map(v => parse<PipelineNotice>(v)).filter((x): x is PipelineNotice => !!x && typeof x.at === 'number' && x.at > sentAt)
+    .sort((a, b) => a.at - b.at);
+  return {
+    push: items.map(x => ({ title: `${TITLE[x.kind] ?? '策略流程'}：${x.id}`, body: x.msg, tag: `pipeline-${x.id}` })),
+    newSentAt: items.length ? items[items.length - 1].at : sentAt,
+  };
+}
+
+export function pipelineStale(s: PipelineState | null, now: number): boolean {
+  return !!s && now - (s.weeklyAt ?? s.at) > PIPELINE_STALE_MS;
+}
+
+const STAGE: Record<string, string> = {
+  candidate: '待驗證', validated: '已驗證', rejected: '淘汰', paper: '紙上', paper_failed: '紙上未達標',
+  awaiting_approval: '等你核准', live: '實盤', paused: '暫停', retired: '退休',
+};
+
+/** npm run status 的一行 */
+export function pipelineStatusLine(s: PipelineState | null, now: number): string {
+  if (!s) return '策略流程（pipeline）  還沒跑過';
+  const age = (now - (s.weeklyAt ?? s.at)) / 86_400_000;
+  const vs = Object.entries(s.versions).sort(([a], [b]) => a.localeCompare(b)).map(([id, v]) => {
+    const p = v.paperN != null && ['paper', 'paper_failed', 'awaiting_approval'].includes(v.stage)
+      ? ` ${v.paperN}/${v.paperNeed}${v.paperMeanR != null ? ` ${v.paperMeanR >= 0 ? '+' : ''}${v.paperMeanR.toFixed(2)}R` : ''}` : '';
+    return `${id} ${STAGE[v.stage] ?? v.stage}${p}`;
+  });
+  const flag = Object.values(s.versions).some(v => v.stage === 'awaiting_approval') ? ' ⚠ 有策略等你核准' : '';
+  return `策略流程（pipeline，N=${s.nTrials}，${age.toFixed(1)} 天前${age > 9 ? ' ⚠' : ''}）${flag}\n  ${vs.join('｜')}`;
+}

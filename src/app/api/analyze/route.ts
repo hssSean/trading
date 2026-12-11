@@ -14,6 +14,7 @@ import { runPrep, runS3, runS1, runBR, runSQ, runDS, dueS3S1Job } from '@/lib/s3
 import { binanceS3S1Deps } from '@/lib/s3s1/deps';
 import { decideXcheckAlert } from '@/lib/s3s1/xcheckAlert';
 import { decideCtrendAlert, type CtrendMeta } from '@/lib/ctrend/view';
+import { decidePipelinePush, parsePipelineState, pipelineStale } from '@/lib/pipeline/alert';
 import type { TradingSignal } from '@/types';
 import { sendWebPushToUser } from '@/lib/webpush';
 import { httpFetchText, runNewsFetch } from '@/lib/news/fetch';
@@ -220,6 +221,31 @@ async function runS3S1Jobs(profileId: string): Promise<Record<string, unknown>> 
       }
     } catch (e) {
       console.error('[ctrend] stale alert failed:', String(e).slice(0, 200));
+    }
+  }
+  // 策略晉級流程（研究端 pipeline，每週一）：新通知每小時推一次；超過 9 天沒跑提醒（每 3 天最多一次）。
+  if (profileId) {
+    try {
+      if (await claimPeriodicSlot('pipeline-alert', 3600)) {
+        const sentAt = Number((await rj.get('pipeline:notify:sentAt')) ?? 0);
+        const list = (await rj.lrange('pipeline:notify', 0, 49)) as unknown[];
+        const d = decidePipelinePush(list, sentAt);
+        for (const m of d.push.slice(-5)) await sendWebPushToUser(profileId, m);
+        if (d.newSentAt > sentAt) await rj.set('pipeline:notify:sentAt', String(d.newSentAt));
+        out.pipeline = { pushed: d.push.length };
+        if (await claimPeriodicSlot('pipeline-stale-alert', 3 * 86_400)) {
+          const st = parsePipelineState(await rj.get('pipeline:state'));
+          if (pipelineStale(st, nowJ)) {
+            await sendWebPushToUser(profileId, {
+              title: '⚠ 策略流程超過 9 天沒跑',
+              body: '研究端 pipeline（工作排程器「研究端新資料追蹤」）沒有新結果。帳本與真倉不受影響，但新策略與監控停了。',
+              tag: 'pipeline-stale',
+            });
+          }
+        }
+      }
+    } catch (e) {
+      console.error('[pipeline] alert failed:', String(e).slice(0, 200));
     }
   }
   return out;
