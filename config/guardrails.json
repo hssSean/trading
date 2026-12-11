@@ -1,0 +1,39 @@
+{
+  "_說明": "全自動流程的硬性護欄。只有人能改（git commit），任何自動化程式都只讀不寫（tests/guardrails.test.ts 與研究端 pipeline/tests 會檢查沒有程式寫這個檔）。所有金額單位 USDT。預設保守；打開總開關前請逐項確認。",
+  "version": 1,
+
+  "autopilot_enabled": false,
+  "_autopilot_enabled": "總開關。false = 只算建議、寫稽核紀錄、推播「會做什麼」，不改任何策略的實盤狀態。true 要人手動改成 true 並 commit。",
+  "auto_replace_enabled": false,
+  "_auto_replace_enabled": "自動換版（新版本紙上明顯較好時取代線上版本）。另外一個開關，總開關打開後也要單獨打開。",
+
+  "total_capital_usdt": 0,
+  "_total_capital_usdt": "所有自動上線策略加總可用的資金上限。0 = 一毛都不給（即使總開關打開也不會有策略拿到資金）。",
+  "per_strategy_capital_usdt": 0,
+  "max_live_strategies": 2,
+  "risk_per_trade": 0.005,
+  "_risk_per_trade": "每筆風險占該策略分到的資金比例（0.5%）。",
+
+  "tiers": [0.1, 0.25, 0.5, 1.0],
+  "_tiers": "分階段放大：第 n 級拿到 per_strategy_capital_usdt × tiers[n-1]。新策略從第 1 級（10%）起步。",
+  "tier_min_trades": 20,
+  "_tier_min_trades": "在一個級別至少累積這麼多筆實盤交易，才判斷要不要升級。",
+  "tier_up_pct": 25,
+  "_tier_up_pct": "實盤平均 R 在回測同筆數分布的百分位 ≥ 這個數才升級（不只是沒跌出區間，還要不比回測差太多）。",
+
+  "account_max_drawdown": 0.15,
+  "_account_max_drawdown": "帳戶權益從高點回撤超過 15%：全部停機（總開關效果等同關閉，要人處理）。",
+  "daily_loss_usdt": 0,
+  "_daily_loss_usdt": "近 24 小時帳戶淨虧損上限；0 = 用 total_capital_usdt × 3%。",
+  "max_consecutive_anomalies": 2,
+  "_max_consecutive_anomalies": "連續幾次每週流程有錯誤或健康檢查有 bad，就全部停機並推播。",
+
+  "max_new_ideas_per_week": 3,
+  "max_paper_abstracts_per_week": 15,
+  "max_variants_per_idea": 4,
+  "max_retunes_per_week": 1,
+  "retune_every_weeks": 13,
+  "replace_min_paper_trades": 30,
+  "replace_min_improve_r": 0.1,
+  "replace_min_t": 2.0
+}

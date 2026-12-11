@@ -34,6 +34,11 @@ const TITLE: Record<string, string> = {
   risk_change: '⚠ 策略風險倍數改變',
   validated: '🧪 新策略通過驗證，上紙上帳本',
   rejected: '🧪 新策略沒通過驗證',
+  auto_live: '🤖 自動上線（第 1 級）', tier_up: '🤖 加碼一級', tier_down: '🤖 降一級', delist: '🤖 自動下架', replace: '🤖 自動換版',
+  halt: '⛔ 全部停機', resume: '▶ 人工解除停機', guardrails_invalid: '⛔ 護欄設定有問題',
+  would_auto_live: '（總開關關）會自動上線', would_tier_up: '（總開關關）會加碼', would_tier_down: '（總開關關）會降級',
+  would_delist: '（總開關關）會下架', would_replace: '（總開關關）會換版',
+  ideas_summary: '📚 外部想法週報', ideas_skipped: '📚 外部想法這週跳過',
 };
 
 /** 要推的通知（舊到新）與新的「已推到」時間 */
