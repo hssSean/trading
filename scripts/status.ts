@@ -180,7 +180,7 @@ async function printS3(
       (Number.isFinite(slip) ? `｜進場價差 ${slip.toFixed(0)} bps（正 = 比帳本差）` : ''));
     // 試跑的紙上成交（2026-12-12 起）：會下的單在那一刻的市價 vs 帳本價
     const [dp, dd] = await Promise.all(['s1br-dry:pos', 's1br-dry:done'].map(k => r.hgetall<Record<string, unknown>>(k).then(v => v ?? {})));
-    const dry = Object.values(dd).map(v => parse<{ id: string; entrySlipBps: number | null; entryDelayMin: number; exit: number }>(v));
+    const dry = Object.values(dd).map(v => parse<{ id: string; entrySlipBps: number | null; entryDelayMin: number; exit: number; px?: string; entryCostBps?: number; exitCostBps?: number | null; spreadBps?: number }>(v));
     if (mode === 'dry' || dry.length || Object.keys(dp).length) {
       const exSlip = dry.map(d => {
         const l = led[d.id] ? parse<{ exitPx?: number; side?: number }>(led[d.id]) : null;
@@ -189,7 +189,9 @@ async function printS3(
       const es = avg(dry.map(d => d.entrySlipBps).filter((x): x is number => Number.isFinite(x)));
       console.log(`  試跑紙上成交  持倉 ${Object.keys(dp).length}｜已出場 ${dry.length}` +
         (Number.isFinite(es) ? `｜進場價差 ${es.toFixed(1)} bps、延遲 ${avg(dry.map(d => d.entryDelayMin)).toFixed(0)} 分` : '') +
-        (exSlip.length ? `｜出場價差 ${avg(exSlip).toFixed(1)} bps（${exSlip.length} 筆）` : '') + '（正 = 比帳本差；ticker 價，不含點差）');
+        (exSlip.length ? `｜出場價差 ${avg(exSlip).toFixed(1)} bps（${exSlip.length} 筆）` : '') +
+        ((bk => bk.length ? `｜訂單簿 ${bk.length} 筆：點差 ${avg(bk.map(d => d.spreadBps ?? NaN)).toFixed(1)}、進場成本 ${avg(bk.map(d => d.entryCostBps ?? NaN)).toFixed(1)}、出場成本 ${avg(bk.map(d => d.exitCostBps ?? NaN).filter(Number.isFinite)).toFixed(1)} bps（相對 mid）` : '')(dry.filter(d => d.px === 'book'))) +
+        '（正 = 比帳本差；主網訂單簿估價，抓不到時用 ticker）');
     }
   } catch { /* S1/BR 讀不到不影響其他診斷 */ }
 

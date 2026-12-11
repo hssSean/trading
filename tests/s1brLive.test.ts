@@ -178,6 +178,30 @@ describe('runS1BrLive', () => {
     expect(r.entryDelayMin).toBe(60);
     expect(r.grossR).toBeCloseTo(0);
   });
+  it('試跑有訂單簿：進出場用走簿的均價，記點差與成本', async () => {
+    const ex = fakeEx({ price: 100 });
+    const store = memStore(ledgerKey('s1', { id: 'XUSDT:1', symbol: 'XUSDT', entryT: T0, stop: 90, entry: 99 }));
+    const book = { bids: [[99.9, 5], [99.5, 100]] as [number, number][], asks: [[100.1, 5], [100.5, 100]] as [number, number][] };
+    const st = newSbState();
+    const ctx = (now: number) => ({ ...ctxOf(ex.c, store, now, true), depth: async () => book });
+    await runS1BrLive(ctx(T0 + H), st);
+    const d = JSON.parse(store.h['s1br-dry:pos']['XUSDT:1']);
+    expect(d.px).toBe('book');
+    expect(d.entry).toBeCloseTo((5 * 100.1 + 5 * 100.5) / 10); // 10 顆：吃兩檔
+    expect(d.spreadBps).toBeCloseTo(20);
+    expect(d.tickerPx).toBe(100);
+    store.h['s3s1:s1:open'] = {};
+    await runS1BrLive(ctx(T0 + H + 10 * 60_000), st);
+    const r = JSON.parse(store.h['s1br-dry:done']['XUSDT:1']);
+    expect(r.exit).toBeCloseTo((5 * 99.9 + 5 * 99.5) / 10);
+    expect(r.exitCostBps).toBeGreaterThan(0);
+  });
+  it('試跑訂單簿抓不到：退回 ticker', async () => {
+    const ex = fakeEx({ price: 100 });
+    const store = memStore(ledgerKey('s1', { id: 'XUSDT:1', symbol: 'XUSDT', entryT: T0, stop: 90, entry: 99 }));
+    await runS1BrLive({ ...ctxOf(ex.c, store, T0 + H, true), depth: async () => { throw new Error('429'); } }, newSbState());
+    expect(JSON.parse(store.h['s1br-dry:pos']['XUSDT:1'])).toMatchObject({ px: 'ticker', entry: 100 });
+  });
   it('試跑：重啟後不重複紙上進場', async () => {
     const ex = fakeEx();
     const store = memStore(ledgerKey('s1', { id: 'XUSDT:1', symbol: 'XUSDT', entryT: T0, stop: 90, entry: 99 }));

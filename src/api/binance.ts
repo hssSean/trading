@@ -326,3 +326,12 @@ export async function fetchListingHour(symbol: string): Promise<number> {
   const k = res.data as unknown[][];
   return k.length ? (k[0][0] as number) : 0;
 }
+
+/**
+ * 主網訂單簿（/fapi/v1/depth，公開、免金鑰）。試跑估市價單成交用（src/engine/bookFill.ts）。
+ * testnet 的訂單簿是假的，不能拿來估滑價。失敗就丟錯，呼叫端退回 ticker。
+ */
+export async function fetchDepth(symbol: string, limit = 50): Promise<{ bids: [string, string][]; asks: [string, string][] }> {
+  const res = await client.get('/depth', { params: { symbol, limit } });
+  return res.data;
+}

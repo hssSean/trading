@@ -51,7 +51,8 @@ import { makePortfolioCheck } from '../src/engine/portfolioLive';
 import { limitsFromEnv } from '../src/engine/portfolioGuard';
 import { runPrep } from '../src/lib/s3s1/engine';
 import { binanceS3S1Deps } from '../src/lib/s3s1/deps';
-import { fetchClosedBars, fetchFundingHistory } from '../src/api/binance';
+import { fetchClosedBars, fetchFundingHistory, fetchDepth } from '../src/api/binance';
+import { parseDepth } from '../src/engine/bookFill';
 
 const isLive = process.argv.includes('--live');
 if (isLive) {
@@ -266,6 +267,7 @@ async function runS1BrCycle(binance: BinanceFuturesClient, redis: Redis, userId:
       now: Date.now(),
       maxNotionalUsdt: S3_LIMITS.maxNotionalUsdt,
       portfolio: portfolioFor(binance, redis, userId),
+      depth: async s => parseDepth(await fetchDepth(s)), // 主網公開深度（試跑估成交價；不下單）
     }, s1brState);
   } catch (e) {
     s1brState = newSbState(); // 狀態可能只更新一半：下一輪從 Redis 重新載入

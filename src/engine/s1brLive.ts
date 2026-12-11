@@ -9,6 +9,7 @@
 // 狀態在記憶體（SbState），有變動才寫 Redis s1br-live:*；帳本 5 分鐘讀一次（Upstash 指令數）。
 import { floorTo, ceilTo, roundTick, confirmEntry, type Fill } from './s3aLive';
 import type { RiskPos } from './portfolioGuard';
+import { estimateFill, type Book } from './bookFill';
 
 export type SbAcct = 's1' | 'br';
 const H = 3_600_000;
@@ -135,6 +136,8 @@ export interface SbCtx {
   entryConfirmWaitMs?: number;
   /** 帳戶層級風控（src/engine/portfolioGuard.ts）：下單前問全帳戶；沒給 = 不檢查 */
   portfolio?: (cand: RiskPos) => Promise<{ ok: boolean; reason: string | null }>;
+  /** 主網訂單簿（試跑估成交價用）；沒給或失敗就用 tickerPrice */
+  depth?: (symbol: string) => Promise<Book>;
 }
 /** live-runner 持有的記憶體狀態 */
 export interface SbState {
@@ -153,13 +156,27 @@ export const newSbState = (): SbState => ({ loaded: false, pos: new Map(), seen:
 export interface DryPos {
   id: string; acct: SbAcct; symbol: string; side: 1 | -1;
   ledgerEntry: number; entry: number; stop: number; qty: number; entryT: number; entryAt: number;
+  /** 估價來源：book = 主網訂單簿走一遍；ticker = 最後成交價（不含點差） */
+  px?: 'book' | 'ticker'; tickerPx?: number; entryCostBps?: number; spreadBps?: number; filledFrac?: number;
 }
-export function dryDone(p: DryPos, exitPx: number, now: number) {
+
+/** 市價單會拿到的價：有訂單簿就走一遍（含點差與衝擊），否則 ticker */
+export async function dryFillPx(ctx: { depth?: (s: string) => Promise<Book>; client: { tickerPrice(s: string): Promise<number> } }, symbol: string, side: 'BUY' | 'SELL', qty: number) {
+  const ticker = await ctx.client.tickerPrice(symbol);
+  if (ctx.depth) {
+    try {
+      const e = estimateFill(await ctx.depth(symbol), side, qty);
+      if (e) return { px: e.avgPx, src: 'book' as const, ticker, costBps: e.costBps, spreadBps: e.spreadBps, filledFrac: e.filledFrac };
+    } catch { /* 退回 ticker */ }
+  }
+  return { px: ticker, src: 'ticker' as const, ticker };
+}
+export function dryDone(p: DryPos, exitPx: number, now: number, exitCostBps?: number) {
   const risk = Math.abs(p.entry - p.stop);
   return {
     ...p, exitAt: now, exit: exitPx,
     entrySlipBps: p.ledgerEntry > 0 ? (p.side * (p.entry - p.ledgerEntry) / p.ledgerEntry) * 1e4 : null,
-    entryDelayMin: (p.entryAt - p.entryT) / 60_000,
+    entryDelayMin: (p.entryAt - p.entryT) / 60_000, exitCostBps: exitCostBps ?? null,
     grossR: risk > 0 ? (p.side * (exitPx - p.entry)) / risk : null,
   };
 }
@@ -258,7 +275,9 @@ async function enter(ctx: SbCtx, st: SbState, l: LedgerPos, equity: number,
   if (ctx.dryRun) {
     ctx.log(`   [試跑] ${tag} 會${side === 1 ? '做多' : '做空'} ${sz.qty} @≈${fmt(px)}，止損 ${fmt(l.stop)}（帳本進場 ${fmt(l.entry)}）`);
     st.seen.set(l.id, ctx.now);
-    const d: DryPos = { id: l.id, acct: l.acct, symbol: l.symbol, side, ledgerEntry: l.entry, entry: px, stop: l.stop, qty: sz.qty, entryT: l.entryT, entryAt: ctx.now };
+    const f = await dryFillPx(ctx, l.symbol, side === 1 ? 'BUY' : 'SELL', sz.qty);
+    const d: DryPos = { id: l.id, acct: l.acct, symbol: l.symbol, side, ledgerEntry: l.entry, entry: f.px, stop: l.stop, qty: sz.qty, entryT: l.entryT, entryAt: ctx.now,
+      px: f.src, tickerPx: f.ticker, ...(f.src === 'book' ? { entryCostBps: f.costBps, spreadBps: f.spreadBps, filledFrac: f.filledFrac } : {}) };
     (st.dry ??= new Map()).set(d.id, d);
     busy.add(l.symbol);
     await ctx.store.hset('s1br-dry:pos', { [d.id]: JSON.stringify(d) });
@@ -326,7 +345,8 @@ export async function runS1BrLive(ctx: SbCtx, st: SbState): Promise<void> {
     for (const d of Array.from(st.dry.values())) {
       if (st.ledger!.has(d.id)) continue;
       try {
-        const rec = dryDone(d, await client.tickerPrice(d.symbol), now);
+        const f = await dryFillPx(ctx, d.symbol, d.side === 1 ? 'SELL' : 'BUY', d.qty);
+        const rec = dryDone(d, f.px, now, f.src === 'book' ? f.costBps : undefined);
         await store.hset('s1br-dry:done', { [d.id]: JSON.stringify(rec) });
         await store.hdel('s1br-dry:pos', d.id);
         st.dry.delete(d.id);
