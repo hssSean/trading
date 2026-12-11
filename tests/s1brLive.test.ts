@@ -158,12 +158,34 @@ describe('runS1BrLive', () => {
     expect(ex.placed.map(p => `${p.type}:${p.side}:${p.quantity}`)).toEqual(['MARKET:SELL:10', 'STOP_MARKET:BUY:10']);
     expect(ex.amt.XUSDT).toBe(-10);
   });
-  it('試跑：不下單、不寫 Redis', async () => {
+  it('試跑：不下單、不寫真倉 key，紙上部位記在 s1br-dry', async () => {
+    const ex = fakeEx({ price: 100 });
+    const store = memStore(ledgerKey('s1', { id: 'XUSDT:1', symbol: 'XUSDT', entryT: T0, stop: 90, entry: 99 }));
+    const st = newSbState();
+    await runS1BrLive(ctxOf(ex.c, store, T0 + H, true), st);
+    expect(ex.placed).toEqual([]);
+    expect(store.h['s1br-live:pos']).toBeUndefined();
+    expect(store.h['s1br-live:meta']).toBeUndefined();
+    const d = JSON.parse(store.h['s1br-dry:pos']['XUSDT:1']);
+    expect(d).toMatchObject({ ledgerEntry: 99, entry: 100, stop: 90, qty: 10, entryT: T0, entryAt: T0 + H });
+    // 帳本出場 → 紙上平倉，記滑價與延遲
+    store.h['s3s1:s1:open'] = {};
+    await runS1BrLive(ctxOf(ex.c, store, T0 + H + 10 * 60_000, true), st);
+    expect(ex.placed).toEqual([]);
+    expect(store.h['s1br-dry:pos']['XUSDT:1']).toBeUndefined();
+    const r = JSON.parse(store.h['s1br-dry:done']['XUSDT:1']);
+    expect(r.entrySlipBps).toBeCloseTo(101.01, 1);
+    expect(r.entryDelayMin).toBe(60);
+    expect(r.grossR).toBeCloseTo(0);
+  });
+  it('試跑：重啟後不重複紙上進場', async () => {
     const ex = fakeEx();
     const store = memStore(ledgerKey('s1', { id: 'XUSDT:1', symbol: 'XUSDT', entryT: T0, stop: 90, entry: 99 }));
     await runS1BrLive(ctxOf(ex.c, store, T0 + H, true), newSbState());
-    expect(ex.placed).toEqual([]);
-    expect(store.h['s1br-live:pos']).toBeUndefined();
+    const n = store.list.length;
+    await runS1BrLive(ctxOf(ex.c, store, T0 + H + 10 * 60_000, true), newSbState());
+    expect(store.list.length).toBe(n);
+    expect(Object.keys(store.h['s1br-dry:pos'])).toEqual(['XUSDT:1']);
   });
   it('該幣已有部位（例如 S3）→ 不進場、記 skip', async () => {
     const ex = fakeEx({ otherPos: 'XUSDT' });

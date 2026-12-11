@@ -694,7 +694,8 @@ export async function runSQ(store: Store, deps: Deps, now: number): Promise<Reco
 // prep 快照還沒有的時點不處理、也不前進（下一小時再補）。
 // ════════════════════════════════════════════════════════════════════
 const DS_BACKFILL = 24;
-export async function runDS(store: Store, deps: Deps, now: number): Promise<Record<string, unknown>> {
+/** backfillH：第一次執行（或重播）最多往回補幾小時；預設 24。重播見 scripts/ds-replay-2026-12-12.ts */
+export async function runDS(store: Store, deps: Deps, now: number, backfillH = DS_BACKFILL): Promise<Record<string, unknown>> {
   const meta = (await store.hgetall('s3s1:meta')) ?? {};
   // 決策時點 t = 訊號 K（開盤 t−1H）收盤；進場價 = t 那根 1H 的開盤，deps.klines 只回已收盤 K 線，
   // 所以只處理 t 那根已收盤的時點（晚一小時入帳，價格與研究端一致）。2026-12-12 前用 floor(now/H)*H，
@@ -702,9 +703,9 @@ export async function runDS(store: Store, deps: Deps, now: number): Promise<Reco
   const latest = Math.floor(now / H) * H - H;
   let last = Number(meta['ds.lastT']);
   const init = !Number.isFinite(last);
-  if (init) last = latest - (DS_BACKFILL + 1) * H;
+  if (init) last = latest - (backfillH + 1) * H;
   const all: number[] = [];
-  for (let t = Math.max(last + H, latest - DS_BACKFILL * H); t <= latest; t += H) all.push(t);
+  for (let t = Math.max(last + H, latest - backfillH * H); t <= latest; t += H) all.push(t);
   if (!all.length) return { times: 0 };
 
   const snapOf = memo(async (x: string) => { const v = await store.get(`s3s1:prep:${x}`); return v ? parse<PrepSnapshot>(v) : null; });

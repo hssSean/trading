@@ -151,6 +151,19 @@ async function printS3(
     console.log(`S1/BR 真倉  模式 ${mode === 'live' ? '真的下單' : mode === 'dry' ? '試跑' : '未啟用'}｜持倉 ${Object.keys(sp).length}｜已出場 ${done.length}` +
       (pairs.length ? `｜平均 真倉 ${avg(pairs.map(p => p.live)).toFixed(2)}R vs 帳本 ${avg(pairs.map(p => p.ledger!)).toFixed(2)}R（${pairs.length} 筆）` : '') +
       (Number.isFinite(slip) ? `｜進場價差 ${slip.toFixed(0)} bps（正 = 比帳本差）` : ''));
+    // 試跑的紙上成交（2026-12-12 起）：會下的單在那一刻的市價 vs 帳本價
+    const [dp, dd] = await Promise.all(['s1br-dry:pos', 's1br-dry:done'].map(k => r.hgetall<Record<string, unknown>>(k).then(v => v ?? {})));
+    const dry = Object.values(dd).map(v => parse<{ id: string; entrySlipBps: number | null; entryDelayMin: number; exit: number }>(v));
+    if (mode === 'dry' || dry.length || Object.keys(dp).length) {
+      const exSlip = dry.map(d => {
+        const l = led[d.id] ? parse<{ exitPx?: number; side?: number }>(led[d.id]) : null;
+        return l?.exitPx ? ((l.side ?? 1) * (l.exitPx - d.exit) / l.exitPx) * 1e4 : NaN;
+      }).filter(Number.isFinite);
+      const es = avg(dry.map(d => d.entrySlipBps).filter((x): x is number => Number.isFinite(x)));
+      console.log(`  試跑紙上成交  持倉 ${Object.keys(dp).length}｜已出場 ${dry.length}` +
+        (Number.isFinite(es) ? `｜進場價差 ${es.toFixed(1)} bps、延遲 ${avg(dry.map(d => d.entryDelayMin)).toFixed(0)} 分` : '') +
+        (exSlip.length ? `｜出場價差 ${avg(exSlip).toFixed(1)} bps（${exSlip.length} 筆）` : '') + '（正 = 比帳本差；ticker 價，不含點差）');
+    }
   } catch { /* S1/BR 讀不到不影響其他診斷 */ }
 
   const findings = s3Findings({

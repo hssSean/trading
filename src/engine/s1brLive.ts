@@ -53,7 +53,7 @@ export function sizeSb(equity: number, entry: number, stop: number, side: 1 | -1
   return { skip: `低於最小下單量（最小量風險 ${(qMin * risk).toFixed(2)} > 1.5×${budget.toFixed(2)}）` };
 }
 
-export function capSkip(acct: SbAcct, live: Map<string, SbPos>): string | null {
+export function capSkip(acct: SbAcct, live: Map<string, { acct: SbAcct }>): string | null {
   const n = Array.from(live.values()).filter(p => p.acct === acct).length;
   if (n >= SB.CAP || (n + 1) * SB.F > SB.HEAT + 1e-9) return `${TAG[acct]} 已達持倉／風險上限（${n} 筆）`;
   return null;
@@ -137,8 +137,29 @@ export interface SbCtx {
 export interface SbState {
   loaded: boolean; pos: Map<string, SbPos>; seen: Map<string, number>;
   ledgerAt: number; ledger: Map<string, LedgerPos> | null;
+  /** 試跑模式「會下的單」（Redis s1br-dry:pos）；只在 dryRun 用 */
+  dry?: Map<string, DryPos>;
 }
 export const newSbState = (): SbState => ({ loaded: false, pos: new Map(), seen: new Map(), ledgerAt: 0, ledger: null });
+
+/**
+ * 試跑的紙上成交（2026-12-12）：試跑不下單，但記下「這一刻市價進場／出場會拿到的價格」（tickerPrice，
+ * 不含點差與深度），跟帳本價比，量執行落差（延遲＋滑價）。存在 s1br-dry:*，跟真倉的 s1br-live:* 分開。
+ * S1 的 1/3 止盈與交易所止損不模擬：出場一律在「帳本出場後 runner 看到的那一刻」。
+ */
+export interface DryPos {
+  id: string; acct: SbAcct; symbol: string; side: 1 | -1;
+  ledgerEntry: number; entry: number; stop: number; qty: number; entryT: number; entryAt: number;
+}
+export function dryDone(p: DryPos, exitPx: number, now: number) {
+  const risk = Math.abs(p.entry - p.stop);
+  return {
+    ...p, exitAt: now, exit: exitPx,
+    entrySlipBps: p.ledgerEntry > 0 ? (p.side * (p.entry - p.ledgerEntry) / p.ledgerEntry) * 1e4 : null,
+    entryDelayMin: (p.entryAt - p.entryT) / 60_000,
+    grossR: risk > 0 ? (p.side * (exitPx - p.entry)) / risk : null,
+  };
+}
 
 const parse = <T>(v: unknown): T => (typeof v === 'string' ? JSON.parse(v) : v) as T;
 const coin = (s: string) => s.replace(/USDT$/, '');
@@ -166,9 +187,9 @@ async function saveSeen(ctx: SbCtx, st: SbState) {
   if (!ctx.dryRun) await ctx.store.hset('s1br-live:meta', { seen: JSON.stringify(Object.fromEntries(st.seen)) });
 }
 async function logEvent(ctx: SbCtx, e: Record<string, unknown>) {
-  if (ctx.dryRun) return;
-  await ctx.store.lpush('s1br-live:log', JSON.stringify({ ...e, at: ctx.now }));
-  await ctx.store.ltrim('s1br-live:log', 0, 999);
+  const k = ctx.dryRun ? 's1br-dry:log' : 's1br-live:log'; // 試跑的決策另存，不跟真倉紀錄混
+  await ctx.store.lpush(k, JSON.stringify({ ...e, at: ctx.now }));
+  await ctx.store.ltrim(k, 0, 999);
 }
 
 async function placeStop(ctx: SbCtx, p: SbPos, qty: number, px: number): Promise<number> {
@@ -218,7 +239,7 @@ async function enter(ctx: SbCtx, st: SbState, l: LedgerPos, equity: number,
   const { client } = ctx;
   const side = l.side ?? 1;
   if (busy.has(l.symbol)) return logSkip(l, '該幣已有部位或掛單');
-  const cap = capSkip(l.acct, st.pos);
+  const cap = capSkip(l.acct, ctx.dryRun ? (st.dry ?? new Map()) : st.pos); // 試跑：上限照紙上部位算
   if (cap) return logSkip(l, cap);
   const flt = ctx.filters.get(l.symbol);
   if (!flt) return logSkip(l, 'testnet 沒有這個合約');
@@ -230,6 +251,11 @@ async function enter(ctx: SbCtx, st: SbState, l: LedgerPos, equity: number,
   if (ctx.dryRun) {
     ctx.log(`   [試跑] ${tag} 會${side === 1 ? '做多' : '做空'} ${sz.qty} @≈${fmt(px)}，止損 ${fmt(l.stop)}（帳本進場 ${fmt(l.entry)}）`);
     st.seen.set(l.id, ctx.now);
+    const d: DryPos = { id: l.id, acct: l.acct, symbol: l.symbol, side, ledgerEntry: l.entry, entry: px, stop: l.stop, qty: sz.qty, entryT: l.entryT, entryAt: ctx.now };
+    (st.dry ??= new Map()).set(d.id, d);
+    busy.add(l.symbol);
+    await ctx.store.hset('s1br-dry:pos', { [d.id]: JSON.stringify(d) });
+    await logEvent(ctx, { id: l.id, acct: l.acct, symbol: l.symbol, decision: 'open', entry: px, ledgerEntry: l.entry, stop: l.stop, qty: sz.qty });
     return;
   }
   try { await client.setMarginType(l.symbol, 'ISOLATED'); } catch { /* 已是逐倉 */ }
@@ -275,6 +301,10 @@ export async function runS1BrLive(ctx: SbCtx, st: SbState): Promise<void> {
     st.pos = new Map(Object.entries(raw).map(([id, v]) => [id, parse<SbPos>(v)]));
     const meta = (await store.hgetall('s1br-live:meta')) ?? {};
     st.seen = new Map(Object.entries(meta.seen ? parse<Record<string, number>>(meta.seen) : {}));
+    if (ctx.dryRun) {
+      st.dry = new Map(Object.entries((await store.hgetall('s1br-dry:pos')) ?? {}).map(([id, v]) => [id, parse<DryPos>(v)]));
+      for (const d of Array.from(st.dry.values())) st.seen.set(d.id, d.entryAt); // 重啟後不重複紙上進場
+    }
     st.loaded = true;
   }
   const freshLedger = now - st.ledgerAt >= SB.LEDGER_EVERY_MS;
@@ -283,6 +313,20 @@ export async function runS1BrLive(ctx: SbCtx, st: SbState): Promise<void> {
     if (l) { st.ledger = l; st.ledgerAt = now; }
   }
   const plan = st.ledger && freshLedger ? planActions(st.ledger, st.pos, new Set(st.seen.keys()), now) : null;
+
+  // ── 試跑：紙上部位跟著帳本出場，記下這一刻的市價 ──
+  if (ctx.dryRun && plan && st.dry?.size) {
+    for (const d of Array.from(st.dry.values())) {
+      if (st.ledger!.has(d.id)) continue;
+      try {
+        const rec = dryDone(d, await client.tickerPrice(d.symbol), now);
+        await store.hset('s1br-dry:done', { [d.id]: JSON.stringify(rec) });
+        await store.hdel('s1br-dry:pos', d.id);
+        st.dry.delete(d.id);
+        ctx.log(`   [試跑] ${TAG[d.acct]} ${coin(d.symbol)} 帳本出場，紙上平倉 @${fmt(rec.exit)}（進場滑價 ${rec.entrySlipBps?.toFixed(1)} bps）`);
+      } catch (e) { ctx.log(`   [試跑] ${d.symbol} 紙上平倉失敗：${String(e).slice(0, 100)}`); }
+    }
+  }
   if (!st.pos.size && !plan?.open.length && !plan?.late.length) return;
 
   const risks = await client.getPositionRisk();
@@ -349,6 +393,7 @@ export async function runS1BrLive(ctx: SbCtx, st: SbState): Promise<void> {
     const busy = new Set<string>([
       ...risks.filter(r => +r.positionAmt !== 0).map(r => r.symbol), ...orders.map(o => o.symbol), ...algos.map(a => a.symbol),
       ...Array.from(st.pos.values()).map(p => p.symbol),
+      ...(ctx.dryRun ? Array.from(st.dry?.values() ?? []).map(d => d.symbol) : []),
     ]);
     const bal = (await client.getBalance()).find(b => b.asset === 'USDT');
     const equity = bal ? +bal.balance : 0;
