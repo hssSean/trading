@@ -696,7 +696,10 @@ export async function runSQ(store: Store, deps: Deps, now: number): Promise<Reco
 const DS_BACKFILL = 24;
 export async function runDS(store: Store, deps: Deps, now: number): Promise<Record<string, unknown>> {
   const meta = (await store.hgetall('s3s1:meta')) ?? {};
-  const latest = Math.floor(now / H) * H; // 決策時點 t = 訊號 K（開盤 t−1H）收盤
+  // 決策時點 t = 訊號 K（開盤 t−1H）收盤；進場價 = t 那根 1H 的開盤，deps.klines 只回已收盤 K 線，
+  // 所以只處理 t 那根已收盤的時點（晚一小時入帳，價格與研究端一致）。2026-12-12 前用 floor(now/H)*H，
+  // 進場那根永遠還沒收盤 → 12-01～12-11 共 229 個訊號全被「缺進場那根 1H」跳過（tests/dsTiming.test.ts）。
+  const latest = Math.floor(now / H) * H - H;
   let last = Number(meta['ds.lastT']);
   const init = !Number.isFinite(last);
   if (init) last = latest - (DS_BACKFILL + 1) * H;
