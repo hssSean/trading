@@ -15,6 +15,7 @@ import { binanceS3S1Deps } from '@/lib/s3s1/deps';
 import { decideXcheckAlert } from '@/lib/s3s1/xcheckAlert';
 import { decideCtrendAlert, type CtrendMeta } from '@/lib/ctrend/view';
 import { decidePipelinePush, parsePipelineState, pipelineStale } from '@/lib/pipeline/alert';
+import { healthFindings, healthToPush, type SignalRow } from '@/lib/health/health';
 import type { TradingSignal } from '@/types';
 import { sendWebPushToUser } from '@/lib/webpush';
 import { httpFetchText, runNewsFetch } from '@/lib/news/fetch';
@@ -221,6 +222,43 @@ async function runS3S1Jobs(profileId: string): Promise<Record<string, unknown>> 
       }
     } catch (e) {
       console.error('[ctrend] stale alert failed:', String(e).slice(0, 200));
+    }
+  }
+  // 靜默失效健康檢查（src/lib/health/health.ts）：看產出不看心跳。每 3 小時一次，新的 bad 推播（同一項 24 小時一次）。
+  if (profileId) {
+    try {
+      if (await claimPeriodicSlot('health-check', 3 * 3600)) {
+        const X = Math.floor(nowJ / 86_400_000) * 86_400_000;
+        const [metaH, sigs, snap, fresh, pst, notified] = await Promise.all([
+          rj.hgetall<Record<string, unknown>>('s3s1:meta'),
+          rj.lrange('s3s1:signals', 0, 1499) as Promise<unknown[]>,
+          rj.get(`s3s1:prep:${X}`),
+          rj.get('s3s1:fresh'),
+          rj.get('pipeline:state'),
+          rj.hgetall<Record<string, unknown>>('health:notified'),
+        ]);
+        const p = <T,>(v: unknown): T | null => { try { return (typeof v === 'string' ? JSON.parse(v) : v) as T; } catch { return null; } };
+        const snapO = p<{ uni?: Record<string, unknown[]> }>(snap);
+        const findings = healthFindings({
+          now: nowJ, meta: metaH ?? {},
+          signals: (sigs ?? []).map(v => p<SignalRow>(v)).filter((x): x is SignalRow => !!x && typeof x.at === 'number'),
+          uniToday: snapO ? (snapO.uni?.[String(X)]?.length ?? 0) : null,
+          fresh: p(fresh), pipeline: p(pst),
+        });
+        const push = healthToPush(findings, notified ?? {}, nowJ);
+        if (push.length) {
+          await sendWebPushToUser(profileId, {
+            title: `🔴 靜默失效：${push.map(f => f.key).join('、')}`,
+            body: push.map(f => f.msg).join('\n').slice(0, 400),
+            tag: 'health',
+          });
+          await rj.hset('health:notified', Object.fromEntries(push.map(f => [f.key, String(nowJ)])));
+        }
+        await rj.set('health:last', JSON.stringify({ at: nowJ, findings }));
+        out.health = { bad: findings.filter(f => f.level === 'bad').length, pushed: push.length };
+      }
+    } catch (e) {
+      console.error('[health] failed:', String(e).slice(0, 200));
     }
   }
   // 策略晉級流程（研究端 pipeline，每週一）：新通知每小時推一次；超過 9 天沒跑提醒（每 3 天最多一次）。

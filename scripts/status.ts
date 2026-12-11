@@ -131,6 +131,21 @@ async function printS3(
     console.log(ctrendStatusLine(cm ? parse<import('../src/lib/ctrend/view').CtrendMeta>(cm) : null, Date.now()));
   } catch { /* CTREND 讀不到不影響其他診斷 */ }
   try {
+    // 靜默失效健康檢查（route.ts 每 3 小時算一次存 health:last；這裡直接重算，不等）
+    const { healthFindings } = await import('../src/lib/health/health');
+    const X = Math.floor(Date.now() / 86_400_000) * 86_400_000;
+    const P = <T,>(v: unknown): T | null => { try { return (typeof v === 'string' ? JSON.parse(v) : v) as T; } catch { return null; } };
+    const snap = P<{ uni?: Record<string, unknown[]> }>(await r.get(`s3s1:prep:${X}`));
+    const f = healthFindings({
+      now: Date.now(), meta: (await r.hgetall<Record<string, unknown>>('s3s1:meta')) ?? {},
+      signals: ((await r.lrange('s3s1:signals', 0, 1499)) as unknown[]).map(v => P<any>(v)).filter(Boolean),
+      uniToday: snap ? (snap.uni?.[String(X)]?.length ?? 0) : null,
+      fresh: P(await r.get('s3s1:fresh')), pipeline: P(await r.get('pipeline:state')),
+    });
+    const bad = f.filter(x => x.level !== 'ok');
+    console.log(`靜默失效檢查  ${bad.length ? bad.map(x => `${x.level === 'bad' ? '🔴' : '⚠'} ${x.msg}`).join('\n  ') : '✅ 帳本進度、候選、幣池、研究端排程都正常'}`);
+  } catch { /* 健康檢查讀不到不影響其他診斷 */ }
+  try {
     const { pipelineStatusLine, parsePipelineState } = await import('../src/lib/pipeline/alert');
     console.log(pipelineStatusLine(parsePipelineState(await r.get('pipeline:state')), Date.now()));
   } catch { /* pipeline 讀不到不影響其他診斷 */ }
