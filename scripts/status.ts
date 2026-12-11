@@ -154,7 +154,9 @@ async function printS3(
     console.log(`靜默失效檢查  ${bad.length ? bad.map(x => `${x.level === 'bad' ? '🔴' : '⚠'} ${x.msg}`).join('\n  ') : '✅ 帳本進度、候選、幣池、研究端排程都正常'}`);
   } catch { /* 健康檢查讀不到不影響其他診斷 */ }
   try {
-    const { pipelineStatusLine, parsePipelineState } = await import('../src/lib/pipeline/alert');
+    const { pipelineStatusLine, parsePipelineState, shadowStatusLine } = await import('../src/lib/pipeline/alert');
+    const sh = await r.get('shadow:xs');
+    console.log(shadowStatusLine(sh ? parse<import('../src/lib/pipeline/alert').ShadowSummary>(sh) : null, Date.now()));
     console.log(pipelineStatusLine(parsePipelineState(await r.get('pipeline:state')), Date.now()));
   } catch { /* pipeline 讀不到不影響其他診斷 */ }
   // 新聞（看盤資訊，不接策略）：抓取 > 2 小時標 ⚠

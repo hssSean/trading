@@ -37,3 +37,14 @@ describe('pipeline 狀態', () => {
     expect(pipelineStatusLine(null, 0)).toMatch(/還沒跑過/);
   });
 });
+
+import { shadowStatusLine } from '../src/lib/pipeline/alert';
+describe('shadowStatusLine', () => {
+  it('分別列出含傳統金融與只含加密、標明只追蹤', () => {
+    const line = shadowStatusLine({ at: 0, start: '2026-12-12', note: '', names: { a: 'XSTREND v2' },
+      results: { a: { all: { days: 5, cum: 0.03, crypto_contrib: 0.01, tradfi_contrib: 0.02 }, crypto: { days: 5, cum: 0.005 } } } }, 86_400_000);
+    expect(line).toMatch(/門檻未過，只追蹤/);
+    expect(line).toMatch(/含傳統金融 \+3\.0%（加密 \+1\.0%／傳統金融 \+2\.0%）、只含加密 \+0\.5%/);
+    expect(shadowStatusLine(null, 0)).toMatch(/還沒跑過/);
+  });
+});

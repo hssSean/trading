@@ -39,6 +39,7 @@ const TITLE: Record<string, string> = {
   would_auto_live: '（總開關關）會自動上線', would_tier_up: '（總開關關）會加碼', would_tier_down: '（總開關關）會降級',
   would_delist: '（總開關關）會下架', would_replace: '（總開關關）會換版',
   ideas_summary: '📚 外部想法週報', ideas_skipped: '📚 外部想法這週跳過',
+  shadow_summary: '👁 前向影子追蹤週報（門檻未過，不上線）',
 };
 
 /** 要推的通知（舊到新）與新的「已推到」時間 */
@@ -71,4 +72,18 @@ export function pipelineStatusLine(s: PipelineState | null, now: number): string
   });
   const flag = Object.values(s.versions).some(v => v.stage === 'awaiting_approval') ? ' ⚠ 有策略等你核准' : '';
   return `策略流程（pipeline，N=${s.nTrials}，${age.toFixed(1)} 天前${age > 9 ? ' ⚠' : ''}）${flag}\n  ${vs.join('｜')}`;
+}
+
+/** XS 前向影子追蹤（研究端 pipeline/shadow.py 每天寫 Redis shadow:xs）。只是追蹤，不計入任何上線判定 */
+export interface ShadowSummary {
+  at: number; start: string; note: string; names: Record<string, string>;
+  results: Record<string, Record<'all' | 'crypto', { days: number; cum?: number; crypto_contrib?: number; tradfi_contrib?: number; last7?: number }>>;
+}
+export function shadowStatusLine(s: ShadowSummary | null, now: number): string {
+  if (!s) return 'XS 前向影子追蹤  還沒跑過（研究端 run_xcheck.cmd 每天跑）';
+  const pct = (x?: number) => (x == null ? '—' : `${x >= 0 ? '+' : ''}${(x * 100).toFixed(1)}%`);
+  const age = (now - s.at) / 86_400_000;
+  const parts = Object.entries(s.results).map(([id, r]) =>
+    `${s.names[id] ?? id} ${r.all?.days ?? 0} 天：含傳統金融 ${pct(r.all?.cum)}（加密 ${pct(r.all?.crypto_contrib)}／傳統金融 ${pct(r.all?.tradfi_contrib)}）、只含加密 ${pct(r.crypto?.cum)}`);
+  return `XS 前向影子追蹤（起點 ${s.start}，${age.toFixed(1)} 天前${age > 3 ? ' ⚠' : ''}；門檻未過，只追蹤）\n  ${parts.join('｜')}`;
 }
