@@ -7,7 +7,7 @@ import type { LiveClosed, TradesResp } from '@/lib/s3s1/apiTypes';
 import { LEGS, LEG_KEYS, legsOf, type LivePos } from '@/engine/s3aLive';
 import { legOf } from '@/lib/s3s1/stats';
 import { EVENT_LABEL } from '@/components/s3/HomeCards';
-import { Card, CardTitle, Empty, ErrorBox, PageHeader, Stats, coin, color, fmtD, fmtPct, fmtPx, fmtR, fmtT, fmtU } from '@/components/s3/ui';
+import { Card, CardTitle, Empty, ErrorBox, PageHeader, Stats, coin, color, fmtD, fmtPct, fmtPx, fmtR, fmtT, fmtU, Loading } from '@/components/s3/ui';
 
 const slipBp = (p: LivePos) => (p.refPx ? (p.entry / p.refPx - 1) * 1e4 : null);
 
@@ -97,8 +97,8 @@ export default function TradesPage() {
         right={data && data.open.length + data.done.length > 0 ? (
           <button onClick={() => exportCsv([...data.open, ...data.done])} className="text-accent text-[11px] px-2.5 py-1 border border-accent/30 rounded shrink-0">匯出 CSV</button>
         ) : undefined} />
-      <div className="px-3 py-3 space-y-2 pb-20">
-        {loading && !data && <p className="text-[#565E6B] text-xs text-center py-8">載入中…</p>}
+      <div className="px-4 py-3 space-y-2.5 pb-24">
+        {loading && !data && <Loading />}
         {error && <ErrorBox text={error} />}
         {data?.summaries.map(s => (
           <Card key={s.leg} accent>

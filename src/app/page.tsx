@@ -11,7 +11,7 @@ import { useS3Store } from '@/store/useS3Store';
 import { usePriceStore } from '@/store/usePriceStore';
 import { StatusStrip, TodayCard, LiveAccountCard, LivePositionCard, useNow } from '@/components/s3/HomeCards';
 import { StrategyBoardCard, HealthCard, AutopilotCard } from '@/components/s3/StatusCards';
-import { Card, Empty, ErrorBox, PageHeader } from '@/components/s3/ui';
+import { Card, Empty, ErrorBox, PageHeader, Loading } from '@/components/s3/ui';
 import type { NewsResp } from '@/lib/news/types';
 import { TodayNewsCard } from '@/components/news/NewsCards';
 
@@ -45,8 +45,8 @@ export default function HomePage() {
   return (
     <div className="min-h-screen bg-[#0A0D11] text-[#E8ECF1]">
       <PageHeader title="策略總覽" sub="每個策略的狀態、系統健康與 S3 testnet 真倉" />
-      <div className="px-3 py-3 space-y-2 pb-20">
-        {status.loading && !status.data && <p className="text-[#565E6B] text-xs text-center py-6">載入中…</p>}
+      <div className="px-4 py-3 space-y-2.5 pb-24">
+        {status.loading && !status.data && <Loading />}
         {status.error && <ErrorBox text={status.error} />}
         {status.data && (
           <>
@@ -66,7 +66,7 @@ export default function HomePage() {
         </button>
         {(showS3 || hasPos) && (
           <>
-            {loading && !data && <p className="text-[#565E6B] text-xs text-center py-6">載入中…</p>}
+            {loading && !data && <Loading />}
             {error && <ErrorBox text={error} />}
             {data && today && (
               <>

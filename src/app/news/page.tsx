@@ -7,7 +7,7 @@ import { NEWS_SOURCES } from '@/lib/news/sources';
 import { DISCLAIMER, filterNews, newsHeaderText } from '@/lib/news/view';
 import { NewsRow } from '@/components/news/NewsCards';
 import { useNow } from '@/components/s3/HomeCards';
-import { Card, Empty, ErrorBox, PageHeader, Seg } from '@/components/s3/ui';
+import { Card, Empty, ErrorBox, PageHeader, Seg, Loading } from '@/components/s3/ui';
 
 const FILTERS: [string, string][] = [['all', '全部'], ...NEWS_SOURCES.map((s): [string, string] => [s.name, s.name])];
 
@@ -21,9 +21,9 @@ export default function NewsPage() {
   return (
     <div className="min-h-screen bg-[#0A0D11] text-[#E8ECF1]">
       <PageHeader title="市場新聞" sub={data ? newsHeaderText(data.meta, now) : undefined} back="/" />
-      <div className="px-3 py-3 space-y-2 pb-20">
+      <div className="px-4 py-3 space-y-2.5 pb-24">
         <Seg value={f} options={FILTERS} onChange={setF} />
-        {loading && !data && <p className="text-[#565E6B] text-xs text-center py-8">載入中…</p>}
+        {loading && !data && <Loading />}
         {error && <ErrorBox text={error} />}
         {data && (
           <Card>

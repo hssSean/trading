@@ -3,6 +3,7 @@
 @tailwind utilities;
 
 :root {
+  color-scheme: dark;   /* 捲軸、表單控制項跟著深色 */
   /* Surfaces (deep → elevated) — terminal: darker base, tighter contrast */
   --bg: #0A0D11;
   --surface: #0F141A;
@@ -13,7 +14,7 @@
   /* Text scale */
   --t1: #EAEDF2;
   --t2: #97A2B0;
-  --t3: #59616E;
+  --t3: #6B7482;   /* 2026-12-13：原 #59616E 在深色底太淡 */
   /* Single accent (mint) — functional only, never for P&L */
   --accent: #2DD4BF;
   /* P&L / direction semantics */
@@ -29,14 +30,16 @@
 html, body {
   background-color: var(--bg);
   color: var(--t1);
-  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Segoe UI', Roboto, 'PingFang TC', 'Noto Sans TC', 'Microsoft JhengHei', sans-serif;
+  -webkit-font-smoothing: antialiased;
   overscroll-behavior: none;
 }
 
-/* Tabular monospace numbers — the trading-terminal feel. Apply to any price/R/%/count. */
+/* 數字：跟內文同一組無襯線字、等寬數字（2026-12-13：原本用 monospace，Windows 沒有 SF Mono 時退成襯線等寬字，跟中文不搭） */
 .num {
-  font-family: ui-monospace, 'SF Mono', 'JetBrains Mono', Menlo, monospace;
   font-variant-numeric: tabular-nums;
+  font-feature-settings: 'tnum' 1;
+  letter-spacing: 0.01em;
 }
 
 /* Mobile-app scroll feel */
@@ -57,7 +60,7 @@ html, body {
 @layer utilities {
   /* Terminal panel — flat, sharp, hairline. */
   .card {
-    @apply bg-[#0F141A] border border-[#1B222B] rounded-md p-3.5;
+    @apply bg-[#10151B] border border-[#1E252E] rounded-2xl p-3.5;
   }
   .card-hover {
     @apply card active:bg-[#141A21] transition-colors cursor-pointer;

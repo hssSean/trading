@@ -1,7 +1,11 @@
 'use client';
 // S3 頁面共用的格式化與小元件（首頁、訊號、帳本、紀錄）。
+// 2026-12-13 視覺改版：配色、字級、圓角、間距統一用這裡的 token（globals.css 的 CSS 變數同一組）。
+//   底 #0A0D11 → 卡片 #10151B（框 #1E252E）→ 卡片內列 #0C1015；
+//   文字 主 #E8ECF1／次 #9AA4B2／輔 #6B7482（最小 10.5px）；多＝up 綠、空＝down 紅、功能色＝accent 薄荷。
 import { useRouter } from 'next/navigation';
 import type { ReactNode } from 'react';
+import { Inbox } from 'lucide-react';
 
 export const fmtR = (x: number | null | undefined, d = 2) => (x == null || !Number.isFinite(x) ? '—' : `${x >= 0 ? '+' : ''}${x.toFixed(d)}R`);
 export const fmtPct = (x: number | null | undefined, d = 1) => (x == null || !Number.isFinite(x) ? '—' : `${x >= 0 ? '+' : ''}${x.toFixed(d)}%`);
@@ -18,86 +22,146 @@ export const fmtCountdown = (ms: number) => {
   const s = Math.max(0, Math.floor(ms / 1000));
   return `${Math.floor(s / 3600)}:${String(Math.floor(s / 60) % 60).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;
 };
-export const color = (x: number | null | undefined) => (x == null || !Number.isFinite(x) || x === 0 ? 'text-[#8A94A2]' : x > 0 ? 'text-up' : 'text-down');
+/** 損益上色：正＝綠、負＝紅、0／無＝次要字色 */
+export const color = (x: number | null | undefined) => (x == null || !Number.isFinite(x) || x === 0 ? 'text-t2' : x > 0 ? 'text-up' : 'text-down');
 export const coin = (s: string) => s.replace(/USDT$/, '');
 export const EXIT_LABEL: Record<string, string> = { stop: '止損', breakeven: '保本', trail: '移動止損', ema: '跌破 EMA20', time: '持有到期' };
 
 export function Card({ children, accent = false, className = '' }: { children: ReactNode; accent?: boolean; className?: string }) {
-  return <div className={`bg-[#0D0D16] border ${accent ? 'border-accent/30' : 'border-[#1B222B]'} rounded-xl p-3 ${className}`}>{children}</div>;
-}
-
-export function CardTitle({ title, right }: { title: string; right?: ReactNode }) {
   return (
-    <div className="flex items-start justify-between gap-2">
-      <p className="text-[#E8ECF1] text-xs leading-5">{title}</p>
-      {right && <div className="text-[#565E6B] text-[10px] num whitespace-nowrap">{right}</div>}
+    <div className={`bg-c1 border ${accent ? 'border-accent/35 shadow-[0_0_0_1px_rgba(45,212,191,0.06)]' : 'border-c-line'} rounded-2xl p-3.5 ${className}`}>
+      {children}
     </div>
   );
 }
 
-/** 一排數字；c 給數值時依正負上色，undefined 則用一般字色 */
+export function CardTitle({ title, right, icon }: { title: string; right?: ReactNode; icon?: ReactNode }) {
+  return (
+    <div className="flex items-center justify-between gap-2">
+      <p className="flex items-center gap-1.5 text-t1 text-[13px] font-medium leading-5 min-w-0">
+        {icon && <span className="text-t3 shrink-0">{icon}</span>}
+        <span className="truncate">{title}</span>
+      </p>
+      {right && <div className="text-t3 text-[11px] num whitespace-nowrap">{right}</div>}
+    </div>
+  );
+}
+
+/** 一排數字；c 給數值時依正負上色，undefined 則用主字色 */
 export function Stats({ items }: { items: [string, string, (number | null | undefined)?][] }) {
   return (
-    <div className={`grid gap-2 mt-2.5 num ${items.length === 3 ? 'grid-cols-3' : 'grid-cols-4'}`}>
+    <div className={`grid gap-2 mt-3 ${items.length === 3 ? 'grid-cols-3' : 'grid-cols-4'}`}>
       {items.map(([k, v, c], i) => (
-        <div key={`${k}-${i}`}>
-          <p className="text-[#565E6B] text-[10px]">{k}</p>
-          <p className={`text-sm ${c === undefined ? 'text-[#E8ECF1]' : color(c)}`}>{v}</p>
+        <div key={`${k}-${i}`} className="min-w-0">
+          <p className="text-t3 text-[10.5px] leading-4">{k}</p>
+          <p className={`text-[15px] leading-6 num truncate ${c === undefined ? 'text-t1' : color(c)}`}>{v}</p>
         </div>
       ))}
     </div>
   );
 }
 
-export function Row({ left, sub, right, rc, onClick }: { left: string; sub: string; right: string; rc?: number | null; onClick?: () => void }) {
+export function Row({ left, sub, right, rc, onClick, tag }: { left: ReactNode; sub: string; right: string; rc?: number | null; onClick?: () => void; tag?: ReactNode }) {
   return (
-    <div onClick={onClick} className={`flex items-center justify-between bg-[#0A0D11] rounded-lg px-2.5 py-2 num ${onClick ? 'active:bg-[#141A21]' : ''}`}>
+    <div onClick={onClick} className={`flex items-center justify-between gap-2 bg-c0 rounded-xl px-3 py-2.5 ${onClick ? 'active:bg-c2 cursor-pointer' : ''}`}>
       <div className="min-w-0">
-        <p className="text-[11px] text-[#E8ECF1]">{left}</p>
-        <p className="text-[10px] text-[#565E6B] truncate">{sub}</p>
+        <p className="flex items-center gap-1.5 text-[12px] text-t1 leading-5">{tag}{left}</p>
+        <p className="text-[10.5px] text-t3 truncate num">{sub}</p>
       </div>
-      <p className={`text-[11px] whitespace-nowrap pl-2 ${rc === undefined ? 'text-accent' : color(rc)}`}>{right}</p>
+      <p className={`text-[12px] whitespace-nowrap pl-2 num ${rc === undefined ? 'text-accent' : color(rc)}`}>{right}</p>
     </div>
+  );
+}
+
+/** 多／空標籤：多＝綠、空＝紅（全站一致） */
+export function Side({ side }: { side: 1 | -1 | number | null | undefined }) {
+  const short = side === -1;
+  return (
+    <span className={`shrink-0 text-[10px] leading-4 px-1 rounded border num ${short ? 'text-down border-down/40 bg-down/10' : 'text-up border-up/40 bg-up/10'}`}>
+      {short ? '空' : '多'}
+    </span>
+  );
+}
+
+/** 小折線（例如累計 R）。values 至少 2 點；最後一點的正負決定顏色 */
+export function Sparkline({ values, height = 32 }: { values: number[]; height?: number }) {
+  if (values.length < 2) return null;
+  const w = 100, h = height;
+  const lo = Math.min(0, ...values), hi = Math.max(0, ...values);
+  const span = hi - lo || 1;
+  const x = (i: number) => (i / (values.length - 1)) * w;
+  const y = (v: number) => h - 2 - ((v - lo) / span) * (h - 4);
+  const d = values.map((v, i) => `${i ? 'L' : 'M'}${x(i).toFixed(2)},${y(v).toFixed(2)}`).join(' ');
+  const up = values[values.length - 1] >= 0;
+  const stroke = up ? 'var(--up)' : 'var(--down)';
+  return (
+    <svg viewBox={`0 0 ${w} ${h}`} preserveAspectRatio="none" className="w-full" style={{ height }} role="img" aria-label={`累計 ${values[values.length - 1].toFixed(2)}R`}>
+      <line x1="0" x2={w} y1={y(0)} y2={y(0)} stroke="var(--hair-strong)" strokeWidth="0.6" strokeDasharray="2 2" vectorEffect="non-scaling-stroke" />
+      <path d={`${d} L${w},${y(0)} L0,${y(0)} Z`} fill={stroke} opacity="0.10" />
+      <path d={d} fill="none" stroke={stroke} strokeWidth="1.5" vectorEffect="non-scaling-stroke" strokeLinejoin="round" />
+    </svg>
   );
 }
 
 /** 進度條：value / limit，超過 70% 轉黃、達到轉紅 */
 export function Meter({ label, value, limit, fmt }: { label: string; value: number; limit: number; fmt: (v: number) => string }) {
   const r = limit > 0 ? Math.min(1, Math.max(0, value / limit)) : 0;
-  const bar = r >= 1 ? 'bg-down' : r >= 0.7 ? 'bg-[#F0B90B]' : 'bg-accent/60';
+  const bar = r >= 1 ? 'bg-down' : r >= 0.7 ? 'bg-warn' : 'bg-accent/60';
   return (
     <div>
-      <div className="flex justify-between text-[10px] num">
-        <span className="text-[#565E6B]">{label}</span>
-        <span className="text-[#8A94A2]">{fmt(value)} / {fmt(limit)}</span>
+      <div className="flex justify-between text-[10.5px] num">
+        <span className="text-t3">{label}</span>
+        <span className="text-t2">{fmt(value)} / {fmt(limit)}</span>
       </div>
-      <div className="h-1 bg-[#1B222B] rounded-full overflow-hidden mt-1">
+      <div className="h-1 bg-c-line rounded-full overflow-hidden mt-1">
         <div className={`h-full ${bar}`} style={{ width: `${r * 100}%` }} />
       </div>
     </div>
   );
 }
 
-export const Empty = ({ text }: { text: string }) => <p className="text-[#565E6B] text-[11px] text-center py-3 leading-5">{text}</p>;
-
-export const ErrorBox = ({ text }: { text: string }) => (
-  <div className="bg-[#0D0D16] border border-[#F6465D]/30 rounded-xl p-3">
-    <p className="text-[#F6465D] text-xs">{text}</p>
+export const Empty = ({ text }: { text: string }) => (
+  <div className="flex flex-col items-center gap-1.5 py-5 px-2">
+    <Inbox size={20} strokeWidth={1.5} className="text-t3" />
+    <p className="text-t3 text-[11.5px] text-center leading-5">{text}</p>
   </div>
 );
+
+export const ErrorBox = ({ text }: { text: string }) => (
+  <div className="bg-down/[0.06] border border-down/30 rounded-2xl p-3.5">
+    <p className="text-down text-[12px] leading-5">{text}</p>
+  </div>
+);
+
+/** 載入中：骨架卡片（不會跳版） */
+export function Loading({ cards = 3 }: { cards?: number }) {
+  return (
+    <div className="space-y-2.5" aria-busy="true" aria-label="載入中">
+      {Array.from({ length: cards }, (_, i) => (
+        <div key={i} className="bg-c1 border border-c-line rounded-2xl p-3.5 animate-pulse">
+          <div className="h-3.5 w-2/5 bg-c2 rounded" />
+          <div className="grid grid-cols-4 gap-2 mt-4">
+            {[0, 1, 2, 3].map(j => <div key={j} className="h-6 bg-c2 rounded" />)}
+          </div>
+          <div className="h-2.5 w-3/5 bg-c2 rounded mt-3" />
+        </div>
+      ))}
+    </div>
+  );
+}
 
 export function PageHeader({ title, sub, back, right }: { title: string; sub?: ReactNode; back?: string; right?: ReactNode }) {
   const router = useRouter();
   return (
-    <div className="px-3 pt-14 pb-2.5 safe-top border-b border-[#1B222B]">
+    <div className="sticky top-0 z-30 px-4 pt-14 pb-3 safe-top border-b border-c-line bg-[#0A0D11]/90 backdrop-blur-md">
       <div className="flex items-center justify-between gap-2">
         <div className="min-w-0">
-          <h1 className="text-[#E8ECF1] text-[15px] font-medium tracking-[0.05em]">{title}</h1>
-          {sub && <div className="text-[#565E6B] text-[10px] mt-0.5 num">{sub}</div>}
+          <h1 className="text-t1 text-[17px] font-semibold tracking-wide">{title}</h1>
+          {sub && <div className="text-t2 text-[11.5px] mt-0.5 leading-4">{sub}</div>}
         </div>
         {right}
         {back && (
-          <button onClick={() => router.push(back)} className="text-[#8A94A2] text-[11px] px-2.5 py-1 border border-[#232B35] rounded active:bg-[#141A21] shrink-0">
+          <button onClick={() => router.push(back)} className="text-t2 text-[12px] px-3 py-1.5 border border-c-line rounded-full active:bg-c2 shrink-0">
             返回
           </button>
         )}
@@ -109,10 +173,10 @@ export function PageHeader({ title, sub, back, right }: { title: string; sub?: R
 /** 分段切換鈕 */
 export function Seg<T extends string>({ value, options, onChange }: { value: T; options: [T, string][]; onChange: (v: T) => void }) {
   return (
-    <div className="flex gap-1 overflow-x-auto">
+    <div className="flex gap-1.5 overflow-x-auto pb-0.5 -mx-0.5 px-0.5">
       {options.map(([k, label]) => (
         <button key={k} onClick={() => onChange(k)}
-          className={`text-[11px] px-2.5 py-1 rounded-full border whitespace-nowrap ${value === k ? 'border-accent/50 text-accent bg-accent/10' : 'border-[#232B35] text-[#8A94A2]'}`}>
+          className={`text-[12px] px-3 py-1.5 rounded-full border whitespace-nowrap transition-colors ${value === k ? 'border-accent/50 text-accent bg-accent/10' : 'border-c-line text-t2 active:bg-c2'}`}>
           {label}
         </button>
       ))}

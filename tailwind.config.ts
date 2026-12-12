@@ -20,6 +20,9 @@ const config: Config = {
         // every existing text-green-400 / bg-red-500/10 picks up the new shades).
         green: { 300: '#3DDC97', 400: '#0ECB81', 500: '#0ECB81', 600: '#0BA36A' },
         red: { 300: '#F87088', 400: '#F6465D', 500: '#F6465D', 600: '#D93A4E' },
+        // 2026-12-13 視覺改版的 token（src/components/s3/ui.tsx）
+        c0: '#0C1015', c1: '#10151B', c2: '#161C24', 'c-line': '#1E252E',
+        t1: '#E8ECF1', t2: '#9AA4B2', t3: '#6B7482', warn: '#F5B84B', info: '#8AB4F8',
         'card-2': '#141922',
         'card-2-alt': '#12161C',
       },

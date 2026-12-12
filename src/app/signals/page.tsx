@@ -7,7 +7,7 @@ import { useS3Api } from '@/lib/s3s1/useS3Api';
 import type { SignalsResp } from '@/lib/s3s1/apiTypes';
 import { reasonKey } from '@/lib/s3s1/stats';
 import { mergeS3Rows, rowMatches, type SignalItem as Item, type SignalRow, type SignalSrc as Src } from '@/lib/s3s1/signalsView';
-import { Card, Empty, ErrorBox, PageHeader, Seg, coin, fmtPx, fmtT } from '@/components/s3/ui';
+import { Card, Empty, ErrorBox, PageHeader, Seg, Side, coin, fmtPx, fmtT, Loading } from '@/components/s3/ui';
 
 const SRC_LABEL: Record<Src, string> = { live: '真倉 S3-A＋B', s3a: '帳本 S3-A', s3b: '帳本 S3-B', s1: '帳本 S1', br: '帳本 BR', sq: '帳本 SQ', ds: '帳本 DS' };
 
@@ -24,25 +24,25 @@ function srcLabel(s: SignalRow): string {
 function SignalItem({ s }: { s: SignalRow }) {
   const open = s.decision === 'open';
   return (
-    <div className="bg-[#0A0D11] rounded-lg px-2.5 py-2 num">
+    <div className="bg-c1 border border-c-line rounded-xl px-3 py-2.5">
       <div className="flex items-center justify-between gap-2">
-        <p className="min-w-0 text-[11px] text-[#E8ECF1]">{coin(s.symbol)}<span className="text-[#565E6B]">・{srcLabel(s)}・訊號 {fmtT(s.t)}</span></p>
-        <span className={`shrink-0 text-[10px] px-1.5 py-0.5 rounded border ${open ? 'text-up border-up/40' : 'text-[#8A94A2] border-[#232B35]'}`}>{open ? '開倉' : '擋掉'}</span>
+        <p className="min-w-0 flex items-center gap-1.5 text-[12px] text-t1 num"><Side side={s.src === 'br' ? -1 : 1} />{coin(s.symbol)}<span className="text-t3 truncate">・{srcLabel(s)}・訊號 {fmtT(s.t)}</span></p>
+        <span className={`shrink-0 text-[11px] px-2 py-0.5 rounded-full border ${open ? 'text-up border-up/40' : 'text-t2 border-c-line'}`}>{open ? '開倉' : '擋掉'}</span>
       </div>
-      <p className="text-[10px] text-[#565E6B] mt-0.5">
+      <p className="text-[11px] text-t3 mt-1 num">
         收盤 {fmtPx(s.close)}・止損 {fmtPx(s.stop)}{s.dist != null ? `・距離 ${(s.dist * 100).toFixed(1)}%` : ''}
         {s.score != null && <>・分數 {s.score}{s.parts ? `（${s.parts.map((v, i) => `${PART_LABEL[i]} ${v > 0 ? '+' : ''}${v}`).join('、')}）` : ''}</>}
       </p>
-      {!open && s.reason && <p className="text-[10px] text-[#8A94A2] mt-0.5">{s.reason}</p>}
+      {!open && s.reason && <p className="text-[11px] text-t2 mt-0.5">{s.reason}</p>}
       {s.legs && (
         <p className="text-[10px] mt-0.5">
           {(['A', 'B'] as const).filter(k => s.legs![k]).map(k => (
-            <span key={k} className={`mr-3 ${s.legs![k] === 'open' ? 'text-up' : 'text-[#565E6B]'}`}>S3-{k}：{s.legs![k] === 'open' ? '開倉' : s.legs![k]}</span>
+            <span key={k} className={`mr-3 ${s.legs![k] === 'open' ? 'text-up' : 'text-t3'}`}>S3-{k}：{s.legs![k] === 'open' ? '開倉' : s.legs![k]}</span>
           ))}
         </p>
       )}
       {s.also.filter(a => a.decision !== s.decision || a.reason !== s.reason).map(a => (
-        <p key={a.src} className={`text-[10px] mt-0.5 ${a.decision === 'open' ? 'text-up' : 'text-[#565E6B]'}`}>
+        <p key={a.src} className={`text-[10px] mt-0.5 ${a.decision === 'open' ? 'text-up' : 'text-t3'}`}>
           {SRC_LABEL[a.src]}：{a.decision === 'open' ? '開倉' : `擋掉・${a.reason ?? '?'}`}
         </p>
       ))}
@@ -82,23 +82,23 @@ export default function SignalsPage() {
   const opens = shown.filter(s => s.decision === 'open').length;
 
   return (
-    <div className="min-h-screen bg-[#0A0D11] text-[#E8ECF1]">
+    <div className="min-h-screen bg-[#0A0D11] text-t1">
       <PageHeader title="訊號" sub={data ? `${rows.length} 個訊號・開倉 ${opens}・擋掉 ${shown.length - opens}（各帳本分開算）` : 'S3／S1 每一個突破訊號，含被擋掉的'} />
-      <div className="px-3 py-3 space-y-2 pb-20">
+      <div className="px-4 py-3 space-y-2.5 pb-24">
         <Seg value={src} onChange={v => { setSrc(v); setLimit(PAGE); }} options={[['all', '全部'], ['live', '真倉'], ['s3a', '帳本 S3-A'], ['s3b', '帳本 S3-B'], ['s1', '帳本 S1'], ['br', '帳本 BR'], ['sq', '帳本 SQ'], ['ds', '帳本 DS']]} />
         <Seg value={dec} onChange={v => { setDec(v); setLimit(PAGE); }} options={[['all', '全部'], ['open', '開倉'], ['skip', '擋掉']]} />
         {items.some(isRetiredSkip) && (
-          <button onClick={() => setHideRetired(h => !h)} className="text-[10px] text-[#8A94A2] px-1">
+          <button onClick={() => setHideRetired(h => !h)} className="text-[10px] text-t2 px-1">
             {hideRetired ? `已隱藏淘汰帳本的 ${items.filter(isRetiredSkip).length} 筆停用紀錄（點一下顯示）` : '隱藏淘汰帳本的停用紀錄'}
           </button>
         )}
-        {loading && !data && <p className="text-[#565E6B] text-xs text-center py-8">載入中…</p>}
+        {loading && !data && <Loading />}
         {error && <ErrorBox text={error} />}
         {reasons.length > 0 && (
           <Card>
-            <p className="text-[#565E6B] text-[10px] mb-1">擋掉的原因</p>
-            <div className="flex flex-wrap gap-x-3 gap-y-0.5 text-[10px] num">
-              {reasons.map(([k, n]) => <span key={k} className="text-[#8A94A2]">{k} <span className="text-[#E8ECF1]">{n}</span></span>)}
+            <p className="text-t3 text-[11px] mb-1">擋掉的原因</p>
+            <div className="flex flex-wrap gap-x-3 gap-y-1 text-[11px] num">
+              {reasons.map(([k, n]) => <span key={k} className="text-t2">{k} <span className="text-t1">{n}</span></span>)}
             </div>
           </Card>
         )}
@@ -108,7 +108,7 @@ export default function SignalsPage() {
         </div>
         {rows.length > limit && (
           <button onClick={() => setLimit(l => l + PAGE)}
-            className="w-full py-2 rounded-lg border border-[#232B35] text-[#8A94A2] text-xs">
+            className="w-full py-2 rounded-lg border border-[#232B35] text-t2 text-xs">
             再顯示 {Math.min(PAGE, rows.length - limit)} 個（還有 {rows.length - limit} 個）
           </button>
         )}
