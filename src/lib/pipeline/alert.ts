@@ -57,6 +57,48 @@ export function decidePipelinePush(list: unknown[], sentAt: number, max = Infini
   };
 }
 
+/** 摘要裡每一行用的短結論（標題去掉表情與「每週檢查：」前綴） */
+export function shortLabel(kind: string): string {
+  const t = TITLE[kind] ?? TITLE[kind.replace(/_(paper|small|scale)$/, '')] ?? kind;
+  // 去掉開頭的表情與符號（逐字判斷：中日文、英數字、括號才算內容開始；不用 \p{…}，專案的 TS target 不支援 u 旗標）
+  const chars = Array.from(t);
+  const isText = (c: string) => /[A-Za-z0-9（(]/.test(c) || (c.charCodeAt(0) >= 0x3000 && c.charCodeAt(0) <= 0x9FFF) || (c.charCodeAt(0) >= 0xFF00 && c.charCodeAt(0) <= 0xFFEF);
+  let i = 0;
+  while (i < chars.length && !isText(chars[i])) i++;
+  return chars.slice(i).join('').replace(/^每週檢查：/, '').trim();
+}
+
+export const DIGEST_MAX_ITEMS = 20;
+export const DIGEST_MAX_LINES = 12;
+
+/**
+ * 同一批待推通知合併成一則推播（2026-12-12）：標題寫幾則、哪些類型，內文一行一個「策略：結論」，完整內容在 App 策略總覽。
+ * 分批不跳過：一則最多收最舊的 maxItems 則，已推到＝最後收進來的那則，剩下的下次再合併推。
+ */
+export function pipelineDigest(list: unknown[], sentAt: number, maxItems = DIGEST_MAX_ITEMS, maxLines = DIGEST_MAX_LINES):
+  { push: { title: string; body: string; tag: string } | null; newSentAt: number; count: number; remaining: number } {
+  const items = list.map(v => parse<PipelineNotice>(v)).filter((x): x is PipelineNotice => !!x && typeof x.at === 'number' && x.at > sentAt)
+    .sort((a, b) => a.at - b.at);
+  const take = items.slice(0, maxItems);
+  if (!take.length) return { push: null, newSentAt: sentAt, count: 0, remaining: 0 };
+  const byType = new Map<string, number>();
+  for (const x of take) byType.set(shortLabel(x.kind), (byType.get(shortLabel(x.kind)) ?? 0) + 1);
+  const types = Array.from(byType.entries()).sort((a, b) => b[1] - a[1]);
+  const typeText = types.slice(0, 3).map(([k, n]) => `${k} ${n}`).join('、') + (types.length > 3 ? ` 等 ${types.length} 類` : '');
+  const urgent = take.some(x => ['halt', 'paused', 'guardrails_invalid', 'review_error'].includes(x.kind));
+  const lines = take.map(x => `・${x.id}：${shortLabel(x.kind)}`);
+  const more = items.length - take.length;
+  const body = [
+    ...lines.slice(0, maxLines),
+    ...(lines.length > maxLines ? [`…另 ${lines.length - maxLines} 則`] : []),
+    more > 0 ? `還有 ${more} 則下次推。完整內容在 App 策略總覽` : '完整內容在 App 策略總覽',
+  ].join('\n');
+  return {
+    push: { title: `${urgent ? '⛔ ' : ''}策略流程 ${take.length} 則：${typeText}`, body, tag: 'pipeline-digest' },
+    newSentAt: take[take.length - 1].at, count: take.length, remaining: more,
+  };
+}
+
 export function pipelineStale(s: PipelineState | null, now: number): boolean {
   return !!s && now - (s.weeklyAt ?? s.at) > PIPELINE_STALE_MS;
 }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { decidePipelinePush, parsePipelineState, pipelineStale, pipelineStatusLine, PIPELINE_STALE_MS } from '../src/lib/pipeline/alert';
+import { decidePipelinePush, parsePipelineState, pipelineStale, pipelineStatusLine, PIPELINE_STALE_MS, pipelineDigest, shortLabel } from '../src/lib/pipeline/alert';
 
 const N = (at: number, kind: string, id = 's4@v1') => JSON.stringify({ at, kind, id, msg: `m${at}` });
 
@@ -59,5 +59,46 @@ describe('shadowStatusLine', () => {
     expect(line).toMatch(/門檻未過，只追蹤/);
     expect(line).toMatch(/含傳統金融 \+3\.0%（加密 \+1\.0%／傳統金融 \+2\.0%）、只含加密 \+0\.5%/);
     expect(shadowStatusLine(null, 0)).toMatch(/還沒跑過/);
+  });
+});
+
+
+describe('pipelineDigest（同一批合併成一則）', () => {
+  const NI = (at: number, kind: string, id: string) => JSON.stringify({ at, kind, id, msg: `完整內容 ${id}` });
+  it('一則摘要：標題寫幾則與類型、內文一行一個策略與結論、不含完整 msg', () => {
+    const list = [NI(3, 'rejected', 'pool-trend@a'), NI(1, 'rejected', 's4@v1'), NI(2, 'review_keep_small', 's1@ledger')];
+    const d = pipelineDigest(list, 0);
+    expect(d.push!.title).toBe('策略流程 3 則：新策略沒通過驗證 2、可小額實盤 1');
+    expect(d.push!.body.split('\n')).toEqual(['・s4@v1：新策略沒通過驗證', '・s1@ledger：可小額實盤', '・pool-trend@a：新策略沒通過驗證', '完整內容在 App 策略總覽']);
+    expect(d.push!.body).not.toMatch(/完整內容 s4/);
+    expect(d.push!.tag).toBe('pipeline-digest');
+    expect(d.newSentAt).toBe(3);
+    expect(d.count).toBe(3);
+  });
+  it('分批不跳過：超過上限時收最舊的、已推到停在最後一則，剩下的下次再合併', () => {
+    const list = Array.from({ length: 25 }, (_, i) => NI(i + 1, 'rejected', `v${i + 1}`)).reverse();
+    const d = pipelineDigest(list, 0, 20, 12);
+    expect(d.count).toBe(20);
+    expect(d.newSentAt).toBe(20);
+    expect(d.remaining).toBe(5);
+    expect(d.push!.body).toMatch(/・v1：/);
+    expect(d.push!.body).toMatch(/…另 8 則/);
+    expect(d.push!.body).toMatch(/還有 5 則下次推/);
+    const d2 = pipelineDigest(list, d.newSentAt, 20, 12);
+    expect(d2.count).toBe(5);
+    expect(d2.push!.body.split('\n').slice(0, 5)).toEqual(['・v21：新策略沒通過驗證', '・v22：新策略沒通過驗證', '・v23：新策略沒通過驗證', '・v24：新策略沒通過驗證', '・v25：新策略沒通過驗證']);
+    expect(d2.remaining).toBe(0);
+    expect(pipelineDigest(list, d2.newSentAt).push).toBeNull();          // 推完了就沒有
+  });
+  it('緊急類型（停機、暫停）標題加 ⛔；類型超過 3 種只列前 3', () => {
+    const list = [NI(1, 'halt', '全部'), NI(2, 'rejected', 'a'), NI(3, 'validated', 'b'), NI(4, 'paper_failed', 'c')];
+    const d = pipelineDigest(list, 0);
+    expect(d.push!.title.startsWith('⛔ 策略流程 4 則：')).toBe(true);
+    expect(d.push!.title).toMatch(/等 4 類$/);
+  });
+  it('shortLabel 去掉表情與「每週檢查：」，未知類型照原字', () => {
+    expect(shortLabel('review_eliminate')).toBe('淘汰（停開新倉）');
+    expect(shortLabel('rejected')).toBe('新策略沒通過驗證');
+    expect(shortLabel('something_new')).toBe('something_new');
   });
 });

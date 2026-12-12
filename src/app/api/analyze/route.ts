@@ -14,7 +14,7 @@ import { runPrep, runS3, runS1, runBR, runSQ, runDS, dueS3S1Job } from '@/lib/s3
 import { binanceS3S1Deps } from '@/lib/s3s1/deps';
 import { decideXcheckAlert } from '@/lib/s3s1/xcheckAlert';
 import { decideCtrendAlert, type CtrendMeta } from '@/lib/ctrend/view';
-import { decidePipelinePush, parsePipelineState, pipelineStale } from '@/lib/pipeline/alert';
+import { pipelineDigest, parsePipelineState, pipelineStale } from '@/lib/pipeline/alert';
 import { healthFindings, healthToPush, type SignalRow } from '@/lib/health/health';
 import type { TradingSignal } from '@/types';
 import { sendWebPushToUser } from '@/lib/webpush';
@@ -283,12 +283,12 @@ async function runAlertJobs(profileId: string): Promise<Record<string, unknown>>
     try {
       if (await claimPeriodicSlot('pipeline-alert', 3600)) {
         const sentAt = Number((await rj.get('pipeline:notify:sentAt')) ?? 0);
-        const list = (await rj.lrange('pipeline:notify', 0, 49)) as unknown[];
-        // 最舊的先推、一次最多 5 則；已推到的時間停在最後推出的那則，剩下的下個小時接著推（2026-12-13 修：原本推最新 5 則、其餘直接跳過）
-        const d = decidePipelinePush(list, sentAt, 5);
-        for (const m of d.push) await sendWebPushToUser(profileId, m);
+        const list = (await rj.lrange('pipeline:notify', 0, 199)) as unknown[];   // 整個 list（LTRIM 0 199），舊的才不會被漏掉
+        // 同一批合併成一則摘要（最舊的先、最多 20 則）；已推到停在最後收進摘要的那則，剩下的下個小時再合併推（不跳過舊通知）
+        const d = pipelineDigest(list, sentAt);
+        if (d.push) await sendWebPushToUser(profileId, d.push);
         if (d.newSentAt > sentAt) await rj.set('pipeline:notify:sentAt', String(d.newSentAt));
-        out.pipeline = { pushed: d.push.length };
+        out.pipeline = { pushed: d.count, remaining: d.remaining };
         if (await claimPeriodicSlot('pipeline-stale-alert', 3 * 86_400)) {
           const st = parsePipelineState(await rj.get('pipeline:state'));
           if (pipelineStale(st, nowJ)) {
