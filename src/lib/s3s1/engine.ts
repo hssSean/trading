@@ -101,6 +101,8 @@ export interface AcctState {
   lossStreak: number; recent: number[];      // 最近 50 筆的淨損益（S1 停用條件用）
   halted: string | null;
   lastExit: Record<string, number>;          // symbol → 最後一筆出場時間（同幣「出場在訊號 K 線期間」規則）
+  /** 研究端每週檢查淘汰（Redis s3s1:retired，pipeline/review.py）：停開新倉、既有部位照規則出場。只在記憶體，不存回帳戶狀態 */
+  retired?: string | null;
 }
 const newState = (k: AcctKey): AcctState => ({ equity: ACCTS[k].initial, peak: ACCTS[k].initial, trades: 0, wins: 0, lossStreak: 0, recent: [], halted: null, lastExit: {} });
 
@@ -182,6 +184,7 @@ export async function stepAccount(k: AcctKey, s: AcctState, open: Map<string, Po
         btcOk: c.btcOk, breadth: c.breadth, ind: c.ind, at: now };
       logs.push(log);
       const skip = (reason: string) => { log.reason = reason; };
+      if (s.retired) { skip(`帳戶已停用：淘汰（${s.retired}）`); continue; }
       if (s.halted) { skip(`帳戶已停用：${s.halted}`); continue; }
       if (!c.btcOk) { skip('BTC 條件不成立'); continue; }
       const sd = c.side ?? 1;
@@ -305,6 +308,10 @@ export async function runPrep(store: Store, deps: Deps, now: number): Promise<{ 
 async function loadAcct(store: Store, k: AcctKey) {
   const meta = (await store.hgetall('s3s1:meta')) ?? {};
   const state = meta[`acct.${k}`] ? parse<AcctState>(meta[`acct.${k}`]) : newState(k);
+  // S3-A／S3-B 是同一個策略家族，研究端以 s3a 記淘汰
+  const retired = (await store.hgetall('s3s1:retired')) ?? {};
+  const r = retired[k] ?? (k === 's3b' ? retired.s3a : undefined);
+  state.retired = r ? (parse<{ reason?: string }>(r).reason ?? '每週檢查淘汰') : null;
   const open = new Map(Object.entries((await store.hgetall(`s3s1:${k}:open`)) ?? {}).map(([id, v]) => [id, parse<Position>(v)]));
   return { meta, state, open };
 }
@@ -314,7 +321,8 @@ async function saveAcct(store: Store, k: AcctKey, state: AcctState, before: Set<
   if (gone.length) await store.hdel(`s3s1:${k}:open`, ...gone);
   if (open.size) await store.hset(`s3s1:${k}:open`, Object.fromEntries(Array.from(open.values()).map(p => [p.id, JSON.stringify(p)])));
   if (logs.length) { await store.lpush('s3s1:signals', ...logs.map(l => JSON.stringify(l))); await store.ltrim('s3s1:signals', 0, 4999); }
-  await store.hset('s3s1:meta', { [`acct.${k}`]: JSON.stringify(state) });
+  const { retired: _r, ...persist } = state;              // 淘汰狀態只在 Redis s3s1:retired，清掉那個欄位就還原
+  await store.hset('s3s1:meta', { [`acct.${k}`]: JSON.stringify(persist) });
 }
 
 /** 從 entryT 抓到現在的 1H（多頁） */

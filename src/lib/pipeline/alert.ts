@@ -40,6 +40,8 @@ const TITLE: Record<string, string> = {
   would_delist: '（總開關關）會下架', would_replace: '（總開關關）會換版',
   ideas_summary: '📚 外部想法週報', ideas_skipped: '📚 外部想法這週跳過',
   shadow_summary: '👁 前向影子追蹤週報（門檻未過，不上線）',
+  review_keep: '🩺 每週檢查：保留', review_observe: '🩺 每週檢查：待觀察', review_eliminate: '🩺 每週檢查：淘汰（停開新倉）',
+  review_adjust: '🩺 每週檢查：開新版本重新驗證', review_error: '🩺 每週檢查：程式或資料錯誤，先修', review_restore: '🩺 人工還原策略',
 };
 
 /** 要推的通知（舊到新）與新的「已推到」時間 */

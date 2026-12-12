@@ -128,7 +128,11 @@ async function printS3(
   try {
     const { ctrendStatusLine } = await import('../src/lib/ctrend/view');
     const cm = await r.get('ctrend:meta');
-    console.log(ctrendStatusLine(cm ? parse<import('../src/lib/ctrend/view').CtrendMeta>(cm) : null, Date.now()));
+    const ctRetired = await r.hget('s3s1:retired', 'ctrend');
+    console.log(ctrendStatusLine(cm ? parse<import('../src/lib/ctrend/view').CtrendMeta>(cm) : null, Date.now()) + (ctRetired ? '  ⛔ 已淘汰（每週檢查；待 EC2 停 ctrend.timer）' : ''));
+    // 每週在跑策略檢查的結論（研究端 pipeline/review.py → s3s1:retired）
+    const ret = (await r.hgetall<Record<string, unknown>>('s3s1:retired')) ?? {};
+    if (Object.keys(ret).length) console.log(`已淘汰的策略  ${Object.entries(ret).map(([k, v]) => `${k}：${parse<{ reason?: string }>(v).reason ?? ''}`.slice(0, 80)).join('｜')}（停開新倉、紀錄保留；還原：研究端 python -m pipeline.review restore）`);
   } catch { /* CTREND 讀不到不影響其他診斷 */ }
   try {
     // 帳戶層級風控（live-runner 每次開倉前寫 portfolio:meta.last）

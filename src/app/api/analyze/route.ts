@@ -210,6 +210,8 @@ async function runS3S1Jobs(profileId: string): Promise<Record<string, unknown>> 
     // CTREND 前向週帳本（EC2 每週一 01:30 UTC 寫 ctrend:meta）超過 9 天沒更新就推播；還沒跑過不吵。
     try {
       if (await claimPeriodicSlot('ctrend-stale-alert', 12 * 3600)) {
+        // 研究端每週檢查淘汰（s3s1:retired.ctrend）後，EC2 的 timer 停掉是預期的，不再告警
+        if (await rj.hget('s3s1:retired', 'ctrend')) { out.ctrend = 'retired'; } else {
         const raw = await rj.get('ctrend:meta');
         const cm = raw == null ? null : (typeof raw === 'string' ? JSON.parse(raw) : raw) as CtrendMeta;
         if (decideCtrendAlert(cm, nowJ)) {
@@ -218,6 +220,7 @@ async function runS3S1Jobs(profileId: string): Promise<Record<string, unknown>> 
             body: `EC2 的 ctrend.timer 超過 9 天沒寫結果（最後持倉週 ${cm?.lastWeek ?? '—'}）。真倉不受影響；到 EC2 看 journalctl -u ctrend。`,
             tag: 'ctrend-stale',
           });
+        }
         }
       }
     } catch (e) {
