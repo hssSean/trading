@@ -7,7 +7,7 @@
 //   2. 訊號乾旱：多久沒有任何候選紀錄（含被擋的）；門檻 = 回測候選率下「這麼久 0 筆」機率 < 0.1%
 //   3. 技術性跳過：最近的候選被「資料／技術」原因擋掉的比例（設計上的原因如 BTC 條件、持倉上限不算）
 //   4. 幣池：今天的 prep 快照幣池大小（S1 事故是空的）
-//   5. 研究端資料與排程：新資料追蹤、pipeline 多久沒跑、資料最新時間落後多久
+//   5. 研究端資料與排程：新資料追蹤、pipeline、XS 影子追蹤多久沒跑、資料最新時間落後多久
 // 純函數；route.ts 每 3 小時呼叫、推播新的 bad，status 全印。測試 tests/health.test.ts。
 
 const H = 3_600_000;
@@ -44,6 +44,8 @@ export interface HealthInput {
   uniToday: number | null;
   fresh: { at: number; ok?: boolean; dataEnd?: number } | null;
   pipeline: { at: number; weeklyAt?: number | null } | null;
+  /** XS 前向影子追蹤（研究端每天 run_xcheck.cmd 寫 shadow:xs）；undefined = 呼叫端沒給（不檢查） */
+  shadow?: { at: number } | null;
 }
 
 const num = (v: unknown) => (v == null || v === '' ? NaN : Number(v));
@@ -113,6 +115,10 @@ export function healthFindings(i: HealthInput): HealthFinding[] {
   if (i.pipeline) {
     const t = i.pipeline.weeklyAt ?? i.pipeline.at;
     if (i.now - t > 9 * DAY) add('pipeline.stale', 'bad', `策略流程 pipeline ${ago(i.now - t)}沒跑`);
+  }
+  if (i.shadow !== undefined) {
+    if (!i.shadow) add('shadow.never', 'warn', 'XS 前向影子追蹤還沒寫過結果（研究端 run_xcheck.cmd 每天跑）');
+    else if (i.now - i.shadow.at > 3 * DAY) add('shadow.stale', 'bad', `XS 前向影子追蹤 ${ago(i.now - i.shadow.at)}沒更新（每天跟 S3 對帳一起跑）——筆電沒開或排程被中斷`);
   }
   return out;
 }

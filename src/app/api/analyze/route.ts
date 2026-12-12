@@ -227,18 +227,32 @@ async function runS3S1Jobs(profileId: string): Promise<Record<string, unknown>> 
       console.error('[ctrend] stale alert failed:', String(e).slice(0, 200));
     }
   }
+  return out;
+}
+
+/**
+ * 告警類工作（2026-12-13 從 runS3S1Jobs 搬出來）：健康檢查、策略流程推播。
+ * 原本放在 runS3S1Jobs 的兩個提早 return 之後（DS 時段、帳本工作時段外），實際只在一天中幾個時段跑——
+ * 「每 3 小時」的健康檢查一天只跑兩三次、推播最多晚 8 小時。現在每次呼叫都會進來，頻率由 claimPeriodicSlot 控制。
+ */
+async function runAlertJobs(profileId: string): Promise<Record<string, unknown>> {
+  const rj = getRedis();
+  const out: Record<string, unknown> = {};
+  if (!rj) return out;
+  const nowJ = Date.now();
   // 靜默失效健康檢查（src/lib/health/health.ts）：看產出不看心跳。每 3 小時一次，新的 bad 推播（同一項 24 小時一次）。
   if (profileId) {
     try {
       if (await claimPeriodicSlot('health-check', 3 * 3600)) {
         const X = Math.floor(nowJ / 86_400_000) * 86_400_000;
-        const [metaH, sigs, snap, fresh, pst, notified] = await Promise.all([
+        const [metaH, sigs, snap, fresh, pst, notified, shadowRaw] = await Promise.all([
           rj.hgetall<Record<string, unknown>>('s3s1:meta'),
           rj.lrange('s3s1:signals', 0, 1499) as Promise<unknown[]>,
           rj.get(`s3s1:prep:${X}`),
           rj.get('s3s1:fresh'),
           rj.get('pipeline:state'),
           rj.hgetall<Record<string, unknown>>('health:notified'),
+          rj.get('shadow:xs'),
         ]);
         const p = <T,>(v: unknown): T | null => { try { return (typeof v === 'string' ? JSON.parse(v) : v) as T; } catch { return null; } };
         const snapO = p<{ uni?: Record<string, unknown[]> }>(snap);
@@ -246,7 +260,7 @@ async function runS3S1Jobs(profileId: string): Promise<Record<string, unknown>> 
           now: nowJ, meta: metaH ?? {},
           signals: (sigs ?? []).map(v => p<SignalRow>(v)).filter((x): x is SignalRow => !!x && typeof x.at === 'number'),
           uniToday: snapO ? (snapO.uni?.[String(X)]?.length ?? 0) : null,
-          fresh: p(fresh), pipeline: p(pst),
+          fresh: p(fresh), pipeline: p(pst), shadow: p<{ at: number }>(shadowRaw),
         });
         const push = healthToPush(findings, notified ?? {}, nowJ);
         if (push.length) {
@@ -270,8 +284,9 @@ async function runS3S1Jobs(profileId: string): Promise<Record<string, unknown>> 
       if (await claimPeriodicSlot('pipeline-alert', 3600)) {
         const sentAt = Number((await rj.get('pipeline:notify:sentAt')) ?? 0);
         const list = (await rj.lrange('pipeline:notify', 0, 49)) as unknown[];
-        const d = decidePipelinePush(list, sentAt);
-        for (const m of d.push.slice(-5)) await sendWebPushToUser(profileId, m);
+        // 最舊的先推、一次最多 5 則；已推到的時間停在最後推出的那則，剩下的下個小時接著推（2026-12-13 修：原本推最新 5 則、其餘直接跳過）
+        const d = decidePipelinePush(list, sentAt, 5);
+        for (const m of d.push) await sendWebPushToUser(profileId, m);
         if (d.newSentAt > sentAt) await rj.set('pipeline:notify:sentAt', String(d.newSentAt));
         out.pipeline = { pushed: d.push.length };
         if (await claimPeriodicSlot('pipeline-stale-alert', 3 * 86_400)) {
@@ -308,6 +323,7 @@ export async function GET(req: NextRequest) {
   const began = Date.now();
   const runner = await checkLiveRunner().catch(e => ({ error: String(e).slice(0, 150) }));
   const s3s1 = await runS3S1Jobs(process.env.SUPABASE_PROFILE_ID ?? '');
+  const alerts = await runAlertJobs(process.env.SUPABASE_PROFILE_ID ?? '').catch(e => ({ error: String(e).slice(0, 150) }));
   // 新聞（看盤資訊，不接策略）：放在帳本工作之後，抓取失敗或逾時都不會影響帳本。
   let news: unknown = null;
   // 時段外不花 Redis 指令；帳本工作太久就不抓，避免超過 maxDuration。
@@ -324,7 +340,7 @@ export async function GET(req: NextRequest) {
     }
   }
   console.log(`[analyze] ${Date.now() - began}ms runner=${JSON.stringify(runner)}`);
-  return NextResponse.json({ ok: true, analyzedAt: new Date().toISOString(), runner, s3s1, news });
+  return NextResponse.json({ ok: true, analyzedAt: new Date().toISOString(), runner, s3s1, alerts, news });
 }
 
 // ── POST — 回傳待推訊號給 App 自動記帳（舊策略；現在不會再有新的） ──────

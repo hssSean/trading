@@ -152,7 +152,7 @@ async function printS3(
       now: Date.now(), meta: (await r.hgetall<Record<string, unknown>>('s3s1:meta')) ?? {},
       signals: ((await r.lrange('s3s1:signals', 0, 1499)) as unknown[]).map(v => P<any>(v)).filter(Boolean),
       uniToday: snap ? (snap.uni?.[String(X)]?.length ?? 0) : null,
-      fresh: P(await r.get('s3s1:fresh')), pipeline: P(await r.get('pipeline:state')),
+      fresh: P(await r.get('s3s1:fresh')), pipeline: P(await r.get('pipeline:state')), shadow: P(await r.get('shadow:xs')),
     });
     const bad = f.filter(x => x.level !== 'ok');
     console.log(`靜默失效檢查  ${bad.length ? bad.map(x => `${x.level === 'bad' ? '🔴' : '⚠'} ${x.msg}`).join('\n  ') : '✅ 帳本進度、候選、幣池、研究端排程都正常'}`);

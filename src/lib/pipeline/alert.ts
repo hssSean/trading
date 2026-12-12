@@ -40,17 +40,20 @@ const TITLE: Record<string, string> = {
   would_delist: '（總開關關）會下架', would_replace: '（總開關關）會換版',
   ideas_summary: '📚 外部想法週報', ideas_skipped: '📚 外部想法這週跳過',
   shadow_summary: '👁 前向影子追蹤週報（門檻未過，不上線）',
-  review_keep: '🩺 每週檢查：保留', review_observe: '🩺 每週檢查：待觀察', review_eliminate: '🩺 每週檢查：淘汰（停開新倉）',
+  review_keep: '🩺 每週檢查：紙上（繼續）', review_keep_small: '🩺 每週檢查：可小額實盤', review_keep_scale: '🩺 每週檢查：可加大資金',
+  review_needs_proposals: '🩺 每週檢查：該停，待提出調整方案', review_optimizing: '🩺 每週檢查：試調整方案中', review_parallel: '🩺 每週檢查：新舊版本並行', review_observe: '🩺 每週檢查：待觀察', review_eliminate: '🩺 每週檢查：淘汰（停開新倉）',
   review_adjust: '🩺 每週檢查：開新版本重新驗證', review_error: '🩺 每週檢查：程式或資料錯誤，先修', review_restore: '🩺 人工還原策略',
 };
 
-/** 要推的通知（舊到新）與新的「已推到」時間 */
-export function decidePipelinePush(list: unknown[], sentAt: number): { push: { title: string; body: string; tag: string }[]; newSentAt: number } {
+/** 要推的通知（舊到新，最多 max 則）與新的「已推到」時間＝最後推出的那則（沒推到的留給下次） */
+export function decidePipelinePush(list: unknown[], sentAt: number, max = Infinity): { push: { title: string; body: string; tag: string }[]; newSentAt: number; remaining: number } {
   const items = list.map(v => parse<PipelineNotice>(v)).filter((x): x is PipelineNotice => !!x && typeof x.at === 'number' && x.at > sentAt)
     .sort((a, b) => a.at - b.at);
+  const take = items.slice(0, max);
   return {
-    push: items.map(x => ({ title: `${TITLE[x.kind] ?? '策略流程'}：${x.id}`, body: x.msg, tag: `pipeline-${x.id}` })),
-    newSentAt: items.length ? items[items.length - 1].at : sentAt,
+    push: take.map(x => ({ title: `${TITLE[x.kind] ?? TITLE[x.kind.replace(/_(paper|small|scale)$/, '')] ?? '策略流程'}：${x.id}`, body: x.msg, tag: `pipeline-${x.id}` })),
+    newSentAt: take.length ? take[take.length - 1].at : sentAt,
+    remaining: items.length - take.length,
   };
 }
 

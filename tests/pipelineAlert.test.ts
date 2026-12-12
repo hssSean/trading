@@ -15,6 +15,19 @@ describe('decidePipelinePush', () => {
     expect(d.push).toEqual([]);
     expect(d.newSentAt).toBe(10);
   });
+  it('一次最多推 max 則：先推最舊的，已推到停在最後推出的那則，剩下的下次推（不再跳過）', () => {
+    const list = [7, 6, 5, 4, 3, 2, 1].map(t => N(t, 'rejected', `x${t}`));
+    const d = decidePipelinePush(list, 0, 5);
+    expect(d.push.map(p => p.body)).toEqual(['m1', 'm2', 'm3', 'm4', 'm5']);
+    expect(d.newSentAt).toBe(5);
+    expect(d.remaining).toBe(2);
+    const d2 = decidePipelinePush(list, d.newSentAt, 5);
+    expect(d2.push.map(p => p.body)).toEqual(['m6', 'm7']);
+    expect(d2.remaining).toBe(0);
+  });
+  it('分級通知（review_keep_small）有對應標題', () => {
+    expect(decidePipelinePush([N(1, 'review_keep_small', 's1@ledger')], 0).push[0].title).toMatch(/可小額實盤/);
+  });
   it('Upstash 自動解析成物件也吃', () => {
     expect(decidePipelinePush([{ at: 5, kind: 'validated', id: 'a@v1', msg: 'ok' }], 0).push).toHaveLength(1);
   });

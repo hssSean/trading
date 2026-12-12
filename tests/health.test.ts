@@ -83,6 +83,15 @@ describe('healthFindings', () => {
   });
 });
 
+describe('XS 影子追蹤', () => {
+  it('超過 3 天沒更新 → bad；沒給（undefined）不檢查；沒跑過 → warn', () => {
+    expect(keys({ ...healthy(), shadow: { at: NOW - 4 * DAY } })).toContain('shadow.stale');
+    expect(keys({ ...healthy(), shadow: { at: NOW - DAY } })).not.toContain('shadow.stale');
+    expect(healthFindings({ ...healthy(), shadow: null }).find(f => f.key === 'shadow.never')?.level).toBe('warn');
+    expect(healthFindings(healthy()).some(f => f.key.startsWith('shadow'))).toBe(false);
+  });
+});
+
 describe('healthToPush', () => {
   it('同一個問題 24 小時內只推一次', () => {
     const f = healthFindings({ ...healthy(), uniToday: 0 });
