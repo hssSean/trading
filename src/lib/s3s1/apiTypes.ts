@@ -23,6 +23,8 @@ export interface LedgersResp {
   accounts: LedgerAcct[];
   ctrend: CtrendSummary | null;   // CTREND 前向週帳本（EC2 每週一寫 ctrend:*），還沒跑過 = null
   ctrendRetired?: string | null;  // 研究端每週檢查淘汰（s3s1:retired.ctrend）
+  pipeline?: import('@/lib/pipeline/alert').PipelineState & { review?: import('./statusView').StatusResp['review'] } | null;
+  shadow?: import('./statusView').StatusResp['shadow'];
 }
 
 export type LiveClosed = LivePos & LiveDone;

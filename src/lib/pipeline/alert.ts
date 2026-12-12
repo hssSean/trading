@@ -16,7 +16,8 @@ export interface PipelineVersion {
   stage: string; risk_factor: number | null; paperN: number | null; paperMeanR: number | null; paperNeed: number;
   liveN: number | null; liveMeanR: number | null; failed: string[] | null; note: string | null;
 }
-export interface PipelineState { at: number; weeklyAt: number | null; nTrials: number; versions: Record<string, PipelineVersion> }
+export interface PipelineState { at: number; weeklyAt: number | null; nTrials: number; versions: Record<string, PipelineVersion>;
+  review?: Record<string, { conclusion: string; tier?: 'paper' | 'small' | 'scale' | null; reason: string; at?: number; fwdDays?: number | null; needDays?: number | null }> }
 
 const parse = <T>(v: unknown): T | null => {
   try { return (typeof v === 'string' ? JSON.parse(v) : v) as T; } catch { return null; }

@@ -6,6 +6,8 @@ import { ACCTS, type AcctKey, type AcctState, type Position, type SignalLog } fr
 import { summarizeAcct, reasonKey } from '@/lib/s3s1/stats';
 import { summarizeBos, type BosShadow } from '@/lib/s3s1/bosTrail';
 import { ctrendSummary, type CtrendMeta, type CtrendOpen, type CtrendWeek } from '@/lib/ctrend/view';
+import type { PipelineState } from '@/lib/pipeline/alert';
+import type { StatusResp } from '@/lib/s3s1/statusView';
 
 export const dynamic = 'force-dynamic';
 export const maxDuration = 10;
@@ -18,7 +20,9 @@ export async function GET(req: NextRequest) {
   if (!r) return NextResponse.json({ ok: false, reason: 'Redis 未設定' }, { status: 500 });
   const keys = Object.keys(ACCTS) as AcctKey[];
   try {
-    const [retiredRaw, meta, sigRaw, bosRaw, ctMeta, ctWeeks, ctOpen, ...acctRaw] = await Promise.all([
+    const [pipelineRaw, shadowRaw, retiredRaw, meta, sigRaw, bosRaw, ctMeta, ctWeeks, ctOpen, ...acctRaw] = await Promise.all([
+      r.get('pipeline:state'),
+      r.get('shadow:xs'),
       r.hgetall<Record<string, unknown>>('s3s1:retired'),
       r.hgetall<Record<string, unknown>>('s3s1:meta'),
       r.lrange('s3s1:signals', 0, SIGNALS - 1),
@@ -55,6 +59,9 @@ export async function GET(req: NextRequest) {
       // BOS 移損影子（S1 4H、BR 1H vs 原規則，同一批單；兩種都出場才算）
       bosShadow: summarizeBos(Object.values(bosRaw ?? {}).map(x => parseJson<BosShadow>(x))),
       ctrendRetired: ret.ctrend ?? null,
+      // 研究端 pipeline（每個登記版本的階段、紙上進度、每週檢查分級）與 XS 前向影子追蹤
+      pipeline: pipelineRaw == null ? null : parseJson<PipelineState>(pipelineRaw),
+      shadow: shadowRaw == null ? null : parseJson<StatusResp['shadow']>(shadowRaw),
       ctrend: ctMeta == null && !ctWeeks ? null : ctrendSummary(
         ctMeta == null ? null : parseJson<CtrendMeta>(ctMeta),
         Object.values(ctWeeks ?? {}).map(x => parseJson<CtrendWeek>(x)),

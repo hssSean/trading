@@ -54,7 +54,7 @@ export function Stats({ items }: { items: [string, string, (number | null | unde
       {items.map(([k, v, c], i) => (
         <div key={`${k}-${i}`} className="min-w-0">
           <p className="text-t3 text-[10.5px] leading-4">{k}</p>
-          <p className={`text-[15px] leading-6 num truncate ${c === undefined ? 'text-t1' : color(c)}`}>{v}</p>
+          <p className={`text-[15px] leading-6 num break-words ${c === undefined ? 'text-t1' : color(c)}`}>{v}</p>
         </div>
       ))}
     </div>

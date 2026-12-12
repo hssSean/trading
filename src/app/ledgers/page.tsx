@@ -7,11 +7,15 @@ import { useS3Api } from '@/lib/s3s1/useS3Api';
 import type { LedgerAcct, LedgersResp } from '@/lib/s3s1/apiTypes';
 import type { CtrendSummary } from '@/lib/ctrend/view';
 import { BENCHMARKS } from '@/lib/s3s1/benchmarks';
+import { ledgerReview, researchList, type ResearchItem } from '@/lib/s3s1/researchView';
+import type { StatusResp } from '@/lib/s3s1/statusView';
+import { FlaskConical } from 'lucide-react';
 import { Card, CardTitle, Empty, ErrorBox, EXIT_LABEL, PageHeader, Row, Side, Sparkline, Stats, coin, fmtD, fmtPct, fmtPx, fmtR, fmtT, Loading } from '@/components/s3/ui';
 
-function LedgerCard({ a }: { a: LedgerAcct }) {
+function LedgerCard({ a, review }: { a: LedgerAcct; review?: StatusResp['review'] }) {
   const [tab, setTab] = useState<'none' | 'trades' | 'bench'>('none');
   const s = a.summary;
+  const rv = ledgerReview(review, s.key);
   const b = BENCHMARKS[s.key];
   const blocked = Object.entries(a.blocked).sort((x, y) => y[1] - x[1]);
   // 最近已出場的單，依出場時間排的累計 R（小折線）
@@ -20,12 +24,18 @@ function LedgerCard({ a }: { a: LedgerAcct }) {
   return (
     <Card className={a.retired ? 'opacity-70' : ''}>
       <CardTitle title={s.name} right={<>持倉 {s.open}・風險 {s.riskOpenPct.toFixed(0)}%</>} />
+      {rv && !a.retired && (
+        <p className="mt-1.5 flex items-center gap-1.5 text-[11px] leading-4">
+          <span className={`shrink-0 px-1.5 rounded-full border ${rv.tier === 'small' || rv.tier === 'scale' ? 'text-up border-up/40 bg-up/10' : 'text-t2 border-c-line'}`}>{rv.label}</span>
+          {rv.weaker && <span className="text-warn">有獲利但比回測弱（照跑、不停）</span>}
+        </p>
+      )}
       {a.retired && <p className="text-t2 text-[11px] mt-1 leading-4">⛔ 已淘汰（停開新倉，既有部位照規則出場，紀錄保留）：{a.retired}</p>}
       {s.halted && <p className="text-down text-[11px] mt-1">⛔ 已停用：{s.halted}</p>}
       <Stats items={[
         ['權益', `${s.equity.toFixed(1)}U`, s.equity - s.initial],
         ['報酬', fmtPct(s.retPct), s.retPct],
-        ['已結束', `${s.trades}（勝 ${s.wins}）`],
+        ['已結束', `${s.trades}・勝 ${s.wins}`],
         ['每筆淨', fmtR(s.avgR), s.avgR],
       ]} />
       {curve.length >= 2 && (
@@ -109,6 +119,48 @@ function CtrendCard({ c, retired }: { c: CtrendSummary | null; retired?: string 
   );
 }
 
+function ResearchLine({ i }: { i: ResearchItem }) {
+  const good = i.stage === 'paper' || i.stage === 'awaiting_approval' || i.stage === 'live' || i.stage === 'validated';
+  const tone = i.group === 'rejected' ? 'text-t3 border-c-line' : i.stage === 'shadow' ? 'text-info border-info/40 bg-info/10' : good ? 'text-up border-up/40 bg-up/10' : 'text-warn border-warn/40 bg-warn/10';
+  return (
+    <div className="py-2.5 border-t border-c-line first:border-t-0">
+      <div className="flex items-center gap-2">
+        <p className={`flex-1 min-w-0 text-[12.5px] truncate ${i.group === 'rejected' ? 'text-t2' : 'text-t1'}`}>{i.name}</p>
+        <span className={`shrink-0 text-[11px] leading-5 px-2 rounded-full border ${tone}`}>{i.stageLabel}</span>
+      </div>
+      {i.progress && (
+        <div className="mt-1.5 h-1.5 rounded-full bg-c2 overflow-hidden">
+          <div className="h-full rounded-full bg-accent/70" style={{ width: `${Math.min(100, (i.progress.have / Math.max(1, i.progress.need)) * 100)}%` }} />
+        </div>
+      )}
+      <p className="text-[11px] text-t2 leading-4 mt-1">{i.detail}</p>
+    </div>
+  );
+}
+
+/** 研究端登記測試的策略：合格（通過驗證、紙上、前向追蹤）在前，沒通過的收合 */
+function ResearchCard({ data }: { data: LedgersResp }) {
+  const [showRejected, setShowRejected] = useState(false);
+  const { qualified, rejected } = researchList(data.pipeline ?? null, data.shadow ?? null);
+  return (
+    <Card>
+      <CardTitle title="研究端登記測試" icon={<FlaskConical size={14} />} right={data.pipeline ? <>試驗數 N={data.pipeline.nTrials}</> : undefined} />
+      <p className="text-t3 text-[11px] leading-4 mt-1">每個新策略都先登記、照固定門檻驗證；通過的自動上紙上、出現在這裡。上面的帳本也每週照同一套規則檢查。</p>
+      <div className="mt-2">
+        {qualified.length === 0 ? <Empty text="目前沒有通過驗證的新策略；通過後會自動出現在這裡。" /> : qualified.map(i => <ResearchLine key={i.id} i={i} />)}
+      </div>
+      {rejected.length > 0 && (
+        <>
+          <button onClick={() => setShowRejected(v => !v)} className="w-full text-[11.5px] text-t2 py-2 mt-1 border-t border-c-line">
+            {showRejected ? '收起' : `沒通過驗證的候選 ${rejected.length} 個（看原因）`}
+          </button>
+          {showRejected && rejected.map(i => <ResearchLine key={i.id} i={i} />)}
+        </>
+      )}
+    </Card>
+  );
+}
+
 export default function LedgersPage() {
   const { data, error, loading } = useS3Api<LedgersResp>('/api/s3/ledgers');
   return (
@@ -119,8 +171,9 @@ export default function LedgersPage() {
       <div className="px-4 py-3 space-y-2.5 pb-24">
         {loading && !data && <Loading />}
         {error && <ErrorBox text={error} />}
-        {data?.accounts.map(a => <LedgerCard key={a.summary.key} a={a} />)}
+        {data?.accounts.map(a => <LedgerCard key={a.summary.key} a={a} review={data.pipeline?.review} />)}
         {data && <CtrendCard c={data.ctrend ?? null} retired={data.ctrendRetired} />}
+        {data && <ResearchCard data={data} />}
         {data && (
           <p className="text-t3 text-[11px] leading-4 px-1 pt-2">
             R ＝ 以止損距離為 1 單位的報酬，已扣手續費與資金費率。權益只算已平倉的單。
