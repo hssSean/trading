@@ -18,7 +18,8 @@ export async function GET(req: NextRequest) {
   if (!r) return NextResponse.json({ ok: false, reason: 'Redis 未設定' }, { status: 500 });
   const keys = Object.keys(ACCTS) as AcctKey[];
   try {
-    const [meta, sigRaw, bosRaw, ctMeta, ctWeeks, ctOpen, ...acctRaw] = await Promise.all([
+    const [retiredRaw, meta, sigRaw, bosRaw, ctMeta, ctWeeks, ctOpen, ...acctRaw] = await Promise.all([
+      r.hgetall<Record<string, unknown>>('s3s1:retired'),
       r.hgetall<Record<string, unknown>>('s3s1:meta'),
       r.lrange('s3s1:signals', 0, SIGNALS - 1),
       r.hgetall<Record<string, unknown>>('s3s1:bosx'),
@@ -29,6 +30,9 @@ export async function GET(req: NextRequest) {
     ]);
     const m = (meta ?? {}) as Record<string, unknown>;
     const signals = ((sigRaw ?? []) as unknown[]).map(x => parseJson<SignalLog>(x));
+    // 研究端每週檢查淘汰的（S3-B 跟著 s3a）
+    const ret = Object.fromEntries(Object.entries(retiredRaw ?? {}).map(([k, v]) => [k, parseJson<{ reason?: string }>(v).reason ?? '每週檢查淘汰']));
+    const retiredOf = (k: string) => ret[k] ?? (k === 's3b' ? ret.s3a : undefined) ?? null;
     const accounts = keys.map((k, i) => {
       const raw = acctRaw as (Record<string, unknown> | null)[];
       const positions = [...Object.values(raw[2 * i] ?? {}), ...Object.values(raw[2 * i + 1] ?? {})].map(x => parseJson<Position>(x));
@@ -40,8 +44,9 @@ export async function GET(req: NextRequest) {
         open: positions.filter(p => p.status === 'open').sort((a, b) => b.entryT - a.entryT),
         recent: positions.filter(p => p.status === 'done').sort((a, b) => (b.exitT ?? 0) - (a.exitT ?? 0)).slice(0, RECENT),
         blocked,
+        retired: retiredOf(k),
       };
-    });
+    }).sort((x, y) => Number(!!x.retired) - Number(!!y.retired));
     return NextResponse.json({
       ok: true,
       trackStart: { s3: Number(m['trackStart.s3']) || null, s1: Number(m['trackStart.s1']) || null },
@@ -49,6 +54,7 @@ export async function GET(req: NextRequest) {
       accounts,
       // BOS 移損影子（S1 4H、BR 1H vs 原規則，同一批單；兩種都出場才算）
       bosShadow: summarizeBos(Object.values(bosRaw ?? {}).map(x => parseJson<BosShadow>(x))),
+      ctrendRetired: ret.ctrend ?? null,
       ctrend: ctMeta == null && !ctWeeks ? null : ctrendSummary(
         ctMeta == null ? null : parseJson<CtrendMeta>(ctMeta),
         Object.values(ctWeeks ?? {}).map(x => parseJson<CtrendWeek>(x)),

@@ -1,5 +1,5 @@
 'use client';
-// 訊號：S3-A 真倉（s3a-live:signals）與三個帳本（s3s1:signals）每一個通過訊號條件的 K 線，包含被擋掉的與理由
+// 訊號：S3-A 真倉（s3a-live:signals）與各帳本（s3s1:signals）每一個通過訊號條件的 K 線，包含被擋掉的與理由
 // （文件 §7.1：分數被擋掉的 S3 訊號一定要記錄——那是唯一能用新資料驗證分數有沒有用的方法）。
 // 舊策略的信號頁搬到 /legacy/signals。
 import { useMemo, useState } from 'react';
@@ -55,6 +55,7 @@ export default function SignalsPage() {
   const [src, setSrc] = useState<'all' | Src>('all');
   const [dec, setDec] = useState<'all' | 'open' | 'skip'>('all');
   const [limit, setLimit] = useState(PAGE);
+  const [hideRetired, setHideRetired] = useState(true);   // 淘汰帳本每天仍記候選（理由「帳戶已停用：淘汰」），預設不顯示
 
   const items = useMemo<Item[]>(() => {
     if (!data) return [];
@@ -66,12 +67,13 @@ export default function SignalsPage() {
   }, [data]);
 
   // 原因統計照每個來源各算一次；列表則把同一個 S3 訊號合併成一列（只在「全部」來源時）
-  const shown = items.filter(s => (src === 'all' || s.src === src) && (dec === 'all' || s.decision === dec));
+  const isRetiredSkip = (s: Item) => s.decision === 'skip' && (s.reason ?? '').startsWith('帳戶已停用：淘汰');
+  const shown = items.filter(s => (src === 'all' || s.src === src) && (dec === 'all' || s.decision === dec) && !(hideRetired && isRetiredSkip(s)));
   const rows = useMemo(() => {
-    const base = items.filter(s => src === 'all' || s.src === src);
+    const base = items.filter(s => (src === 'all' || s.src === src) && !(hideRetired && isRetiredSkip(s)));
     const merged = src === 'all' ? mergeS3Rows(base) : base.map(s => ({ ...s, also: [] }));
     return merged.filter(r => rowMatches(r, dec));
-  }, [items, src, dec]);
+  }, [items, src, dec, hideRetired]);
   const reasons = useMemo(() => {
     const m = new Map<string, number>();
     for (const s of shown) if (s.decision === 'skip') m.set(reasonKey(s.reason), (m.get(reasonKey(s.reason)) ?? 0) + 1);
@@ -85,6 +87,11 @@ export default function SignalsPage() {
       <div className="px-3 py-3 space-y-2 pb-20">
         <Seg value={src} onChange={v => { setSrc(v); setLimit(PAGE); }} options={[['all', '全部'], ['live', '真倉'], ['s3a', '帳本 S3-A'], ['s3b', '帳本 S3-B'], ['s1', '帳本 S1'], ['br', '帳本 BR'], ['sq', '帳本 SQ'], ['ds', '帳本 DS']]} />
         <Seg value={dec} onChange={v => { setDec(v); setLimit(PAGE); }} options={[['all', '全部'], ['open', '開倉'], ['skip', '擋掉']]} />
+        {items.some(isRetiredSkip) && (
+          <button onClick={() => setHideRetired(h => !h)} className="text-[10px] text-[#8A94A2] px-1">
+            {hideRetired ? `已隱藏淘汰帳本的 ${items.filter(isRetiredSkip).length} 筆停用紀錄（點一下顯示）` : '隱藏淘汰帳本的停用紀錄'}
+          </button>
+        )}
         {loading && !data && <p className="text-[#565E6B] text-xs text-center py-8">載入中…</p>}
         {error && <ErrorBox text={error} />}
         {reasons.length > 0 && (

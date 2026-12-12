@@ -15,13 +15,14 @@ export interface OverviewResp {
 
 export interface SignalsResp { ok: boolean; reason?: string; live: LiveSignal[]; ledger: SignalLog[] }
 
-export interface LedgerAcct { summary: AcctSummary; open: Position[]; recent: Position[]; blocked: Record<string, number> }
+export interface LedgerAcct { summary: AcctSummary; open: Position[]; recent: Position[]; blocked: Record<string, number>; retired?: string | null }
 export interface LedgersResp {
   ok: boolean; reason?: string;
   trackStart: { s3: number | null; s1: number | null };
   lastRun: { s3: number | null; s1: number | null };
   accounts: LedgerAcct[];
   ctrend: CtrendSummary | null;   // CTREND 前向週帳本（EC2 每週一寫 ctrend:*），還沒跑過 = null
+  ctrendRetired?: string | null;  // 研究端每週檢查淘汰（s3s1:retired.ctrend）
 }
 
 export type LiveClosed = LivePos & LiveDone;

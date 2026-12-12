@@ -1,5 +1,5 @@
 'use client';
-// 帳本：S3-A／S3-B／S1／BR 四個模擬帳本（不下單，起始各 100 USDT），對照回測基準。BR = 空頭反彈做空（2026-11-12 加）。
+// 帳本：S3-A／S3-B／S1／BR／SQ／DS 模擬帳本（不下單，起始各 100 USDT），對照回測基準。淘汰的排到最後（2026-12-13）。
 // 資料由 /api/analyze 每天記帳（src/lib/s3s1/engine.ts），這頁透過 /api/s3/ledgers 讀取。
 // 最下方 CTREND 週帳本是 EC2 每週一寫的（research/ctrend/ctrend_forward.py，2026-11-13 加）。
 import { useState } from 'react';
@@ -15,8 +15,9 @@ function LedgerCard({ a }: { a: LedgerAcct }) {
   const b = BENCHMARKS[s.key];
   const blocked = Object.entries(a.blocked).sort((x, y) => y[1] - x[1]);
   return (
-    <Card>
+    <Card className={a.retired ? 'opacity-70' : ''}>
       <CardTitle title={s.name} right={<>持倉 {s.open}・風險 {s.riskOpenPct.toFixed(0)}%</>} />
+      {a.retired && <p className="text-[#8A94A2] text-[11px] mt-1 leading-4">⛔ 已淘汰（停開新倉，既有部位照規則出場，紀錄保留）：{a.retired}</p>}
       {s.halted && <p className="text-down text-[11px] mt-1">⛔ 已停用：{s.halted}</p>}
       <Stats items={[
         ['權益', `${s.equity.toFixed(1)}U`, s.equity - s.initial],
@@ -59,16 +60,17 @@ function LedgerCard({ a }: { a: LedgerAcct }) {
   );
 }
 
-function CtrendCard({ c }: { c: CtrendSummary | null }) {
+function CtrendCard({ c, retired }: { c: CtrendSummary | null; retired?: string | null }) {
   const [open, setOpen] = useState(false);
   return (
     <Card>
       <CardTitle title="CTREND 週帳本" right={c?.openWeek ? <>持倉週 {c.openWeek.slice(5)}</> : '前向驗證'} />
+      {retired && <p className="text-[#8A94A2] text-[11px] mt-1 leading-4">⛔ 已淘汰（等 EC2 停 ctrend.timer）：{retired}</p>}
       {!c ? (
         <p className="text-[#565E6B] text-[11px] mt-2 leading-4">還沒跑過。EC2 安裝後每週一 09:30（台灣）記一筆：docs/EC2-ctrend.md</p>
       ) : (
         <>
-          {c.stale && <p className="text-down text-[11px] mt-1">⚠ 超過 8 天沒更新（EC2 的 ctrend.timer 可能停了）</p>}
+          {c.stale && !retired && <p className="text-down text-[11px] mt-1">⚠ 超過 8 天沒更新（EC2 的 ctrend.timer 可能停了）</p>}
           <Stats items={[
             ['週數', `${c.weeks}`],
             ['累積', fmtPct(c.cumNet * 100), c.cumNet],
@@ -109,13 +111,12 @@ export default function LedgersPage() {
         {loading && !data && <p className="text-[#565E6B] text-xs text-center py-8">載入中…</p>}
         {error && <ErrorBox text={error} />}
         {data?.accounts.map(a => <LedgerCard key={a.summary.key} a={a} />)}
-        {data && <CtrendCard c={data.ctrend ?? null} />}
+        {data && <CtrendCard c={data.ctrend ?? null} retired={data.ctrendRetired} />}
         {data && (
           <p className="text-[#3A424E] text-[10px] leading-4 px-1 pt-2">
-            R ＝ 以止損距離為 1 單位的報酬，已扣手續費與資金費率。權益只算已平倉的單。S3 每月約 2 筆，至少 6 個月才有比較意義；
-            短期內主要是確認「做的跟回測一模一樣」。停用條件：S3-A 回撤 &gt; 35% 或連虧 7 筆；S3-B 回撤 &gt; 40% 或連虧 15 筆；
-            S1 回撤 &gt; 60% 或近 50 筆勝率 &lt; 45%。BR（空頭反彈做空）是前向驗證用：回測每筆只有 +0.02～+0.06R，
-            滑價稍大就歸零，所以只記帳、不下單，也不設停用條件；至少累積 100 筆再判斷。
+            R ＝ 以止損距離為 1 單位的報酬，已扣手續費與資金費率。權益只算已平倉的單。
+            每個帳本每週由研究端檢查（pipeline/review.py）：先排除程式錯誤，再以進場日為單位比前向與回測；
+            證據撐不住的淘汰（停開新倉、紀錄保留、可還原），樣本不足的標待觀察。原本的停用條件（回撤、連虧）照舊有效。
           </p>
         )}
       </div>
