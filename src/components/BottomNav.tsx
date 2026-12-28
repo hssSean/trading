@@ -1,13 +1,14 @@
 'use client';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { Home, Radar, BookOpen, ClipboardList, Settings } from 'lucide-react';
+import { Home, Radar, BookOpen, ClipboardList, Settings, Wallet } from 'lucide-react';
 import { useS3Store } from '@/store/useS3Store';
 
 // 2026-10-07 起以 S3 策略為主（docs/superpowers/specs/2026-10-07-s3-app-redesign-design.md）。
 // 舊策略的頁面（/legacy*、漏斗、歸因、體檢、個幣分析）從設定頁進入，歸在「設定」分頁底下。
 const NAV = [
   { href: '/', label: '首頁', Icon: Home },
+  { href: '/portfolio', label: '資金', Icon: Wallet },
   { href: '/signals', label: '訊號', Icon: Radar },
   { href: '/ledgers', label: '帳本', Icon: BookOpen },
   { href: '/trades', label: '紀錄', Icon: ClipboardList },
