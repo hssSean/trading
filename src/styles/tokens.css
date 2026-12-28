@@ -1,0 +1,108 @@
+/* 由 tools/design/gen-tokens.js 從 src/styles/tokens.json 產生，不要手改。 */
+:root {
+  color-scheme: dark;   /* 捲軸、表單控制項跟著深色 */
+  /* 顏色：RGB 三個通道，Tailwind 用 rgb(var(--rgb-名稱) / alpha)，所以 bg-up/35 這類透明度寫法都能用 */
+  --rgb-page: 10 13 17;   /* #0A0D11 */
+  --rgb-panel: 15 20 26;   /* #0F141A */
+  --rgb-panel-2: 20 26 33;   /* #141A21 */
+  --rgb-hair: 27 34 43;   /* #1B222B */
+  --rgb-hair-strong: 42 50 61;   /* #2A323D */
+  --rgb-hair-2: 35 43 53;   /* #232B35 */
+  --rgb-text-p: 234 237 242;   /* #EAEDF2 */
+  --rgb-text-s: 151 162 176;   /* #97A2B0 */
+  --rgb-text-m: 89 97 110;   /* #59616E */
+  --rgb-t1: 232 236 241;   /* #E8ECF1 */
+  --rgb-t2: 154 164 178;   /* #9AA4B2 */
+  --rgb-t3: 107 116 130;   /* #6B7482 */
+  --rgb-faint: 86 94 107;   /* #565E6B */
+  --rgb-dim: 58 66 78;   /* #3A424E */
+  --rgb-sub: 138 148 162;   /* #8A94A2 */
+  --rgb-accent: 45 212 191;   /* #2DD4BF */
+  --rgb-on-accent: 8 17 15;   /* #08110F */
+  --rgb-up: 14 203 129;   /* #0ECB81 */
+  --rgb-down: 246 70 93;   /* #F6465D */
+  --rgb-up-bg: 10 26 16;   /* #0A1A10 */
+  --rgb-down-bg: 26 10 10;   /* #1A0A0A */
+  --rgb-warn: 245 184 75;   /* #F5B84B */
+  --rgb-info: 138 180 248;   /* #8AB4F8 */
+  --rgb-amber: 201 154 46;   /* #C99A2E */
+  --rgb-amber-2: 230 175 90;   /* #E6AF5A */
+  --rgb-gold: 240 185 11;   /* #F0B90B */
+  --rgb-gold-2: 217 164 65;   /* #D9A441 */
+  --rgb-link: 127 178 255;   /* #7FB2FF */
+  --rgb-app: 11 14 18;   /* #0B0E12 */
+  --rgb-surface: 18 22 28;   /* #12161C */
+  --rgb-surface-alt: 26 32 41;   /* #1A2029 */
+  --rgb-border: 34 42 53;   /* #222A35 */
+  --rgb-border-strong: 42 50 61;   /* #2A323D */
+  --rgb-c0: 12 16 21;   /* #0C1015 */
+  --rgb-c1: 16 21 27;   /* #10151B */
+  --rgb-c2: 22 28 36;   /* #161C24 */
+  --rgb-c-line: 30 37 46;   /* #1E252E */
+  --rgb-card-2: 20 25 34;   /* #141922 */
+  --rgb-card-2-alt: 18 22 28;   /* #12161C */
+  --rgb-navbar: 12 17 22;   /* #0C1116 */
+  --rgb-sheet: 13 13 22;   /* #0D0D16 */
+  --rgb-green-300: 61 220 151;   /* #3DDC97 */
+  --rgb-green-400: 14 203 129;   /* #0ECB81 */
+  --rgb-green-500: 14 203 129;   /* #0ECB81 */
+  --rgb-green-600: 11 163 106;   /* #0BA36A */
+  --rgb-red-300: 248 112 136;   /* #F87088 */
+  --rgb-red-400: 246 70 93;   /* #F6465D */
+  --rgb-red-500: 246 70 93;   /* #F6465D */
+  --rgb-red-600: 217 58 78;   /* #D93A4E */
+  --rgb-office-edge: 165 116 74;   /* #A5744A */
+  --rgb-office-dark: 42 29 20;   /* #2A1D14 */
+  --rgb-office-wood: 59 42 30;   /* #3B2A1E */
+  --rgb-office-fg: 240 220 192;   /* #F0DCC0 */
+  --rgb-office-green: 95 208 104;   /* #5FD068 */
+  /* 舊名稱（相容 globals.css 與內嵌樣式的 var(--up) 寫法） */
+  --bg: rgb(var(--rgb-page));
+  --surface: rgb(var(--rgb-panel));
+  --surface-2: rgb(var(--rgb-panel-2));
+  --hair: rgb(var(--rgb-hair));
+  --hair-strong: rgb(var(--rgb-hair-strong));
+  --hair-faint: rgb(var(--rgb-panel-2));
+  --t1: rgb(var(--rgb-text-p));
+  --t2: rgb(var(--rgb-text-s));
+  --t3: rgb(var(--rgb-t3));
+  --accent: rgb(var(--rgb-accent));
+  --up: rgb(var(--rgb-up));
+  --down: rgb(var(--rgb-down));
+  /* 字級 */
+  --fs-pico: 7px;
+  --fs-nano: 8px;
+  --fs-micro: 9px;
+  --fs-caption: 10px;
+  --fs-caption-lg: 10.5px;
+  --fs-note: 11px;
+  --fs-note-lg: 11.5px;
+  --fs-label: 12px;
+  --fs-label-lg: 12.5px;
+  --fs-body: 13px;
+  --fs-body-lg: 14px;
+  --fs-lead: 15px;
+  --fs-h3: 17px;
+  --fs-h2: 18px;
+  --fs-h1: 20px;
+  --fs-display-s: 29px;
+  --fs-display-m: 30px;
+  --fs-display-l: 34px;
+  /* 圓角 */
+  --radius-sm: 0.125rem;
+  --radius-base: 0.25rem;
+  --radius-md: 0.375rem;
+  --radius-lg: 0.5rem;
+  --radius-xl: 0.75rem;
+  --radius-2xl: 1rem;
+  --radius-3xl: 1.5rem;
+  --radius-ctl: 10px;
+  --radius-card-lg: 20px;
+}
+
+/* 亮色模式：位置先留著，新風格定案後在這裡覆寫上面的 --rgb-* 與 --radius-*。
+   用法：<html data-theme="light">。目前沒有任何元素設這個屬性，所以不影響現有畫面。 */
+:root[data-theme='light'] {
+  color-scheme: light;
+  /* --rgb-page: 255 255 255; */
+}

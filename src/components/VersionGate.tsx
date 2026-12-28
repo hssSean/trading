@@ -48,22 +48,22 @@ export function VersionGate() {
   if (!shouldPromptUpdate({ local: LOCAL_SHA, server: serverSha, dismissed })) return null;
 
   return (
-    <div className="sticky top-0 z-50 flex items-center gap-2 px-3 py-2 bg-[#12303A] border-b border-[#2DD4BF]/40">
-      <span className="text-[#2DD4BF] text-[12px] flex-1">
+    <div className="sticky top-0 z-50 flex items-center gap-2 px-3 py-2 bg-[#12303A] border-b border-accent/40">
+      <span className="text-accent text-fs-label flex-1">
         有新版本可用 —— 目前畫面跑的是舊程式碼
       </span>
       <button
         // 刻意不自動重載：重載會清掉未存的筆記編輯，也可能發生在你正盯著一筆
         // 持倉的時候。什麼時候中斷由使用者決定。
         onClick={() => window.location.reload()}
-        className="text-[12px] px-3 py-1 rounded bg-[#2DD4BF] text-[#0A0D11] active:opacity-70"
+        className="text-fs-label px-3 py-1 rounded bg-accent text-page active:opacity-70"
       >
         更新
       </button>
       <button
         onClick={() => setDismissed(serverSha ?? null)}
         aria-label="稍後再說"
-        className="text-[#8A94A2] text-[14px] px-1.5 active:opacity-70"
+        className="text-sub text-fs-body-lg px-1.5 active:opacity-70"
       >
         ×
       </button>

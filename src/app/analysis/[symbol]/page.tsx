@@ -127,9 +127,9 @@ export default function AnalysisPage({ params }: { params: { symbol: string } })
           ‹
         </button>
         <div className="flex-1 min-w-0">
-          <p className="text-text-m text-[11px] num">{symbol}</p>
+          <p className="text-text-m text-fs-note num">{symbol}</p>
           <div className="flex items-baseline gap-2">
-            <span className="text-text-p text-[20px] num">
+            <span className="text-text-p text-fs-h1 num">
               {fmtPrice(currentPrice)}
             </span>
             {coin && (
@@ -143,7 +143,7 @@ export default function AnalysisPage({ params }: { params: { symbol: string } })
           <button
             onClick={() => analyze(tf)}
             disabled={loading}
-            className="text-accent text-[11px] border border-accent/40 rounded-full px-2.5 py-1 disabled:opacity-40 active:opacity-70"
+            className="text-accent text-fs-note border border-accent/40 rounded-full px-2.5 py-1 disabled:opacity-40 active:opacity-70"
           >
             {loading ? '分析中…' : '重新整理'}
           </button>
@@ -156,7 +156,7 @@ export default function AnalysisPage({ params }: { params: { symbol: string } })
           <button
             key={t}
             onClick={() => setTf(t)}
-            className={`flex-1 py-1.5 rounded-full text-[12px] num transition-all border ${
+            className={`flex-1 py-1.5 rounded-full text-fs-label num transition-all border ${
               tf === t
                 ? 'text-accent border-accent/50'
                 : 'text-text-m border-white/[0.08]'
@@ -172,7 +172,7 @@ export default function AnalysisPage({ params }: { params: { symbol: string } })
         {/* HTF bias badge */}
         {htfLabel && (
           <div className="px-3 pt-2 pb-0">
-            <span className={`inline-flex items-center gap-1 text-[10px] px-2 py-0.5 rounded-full border ${
+            <span className={`inline-flex items-center gap-1 text-fs-caption px-2 py-0.5 rounded-full border ${
               htfBias === 'LONG'  ? 'text-up border-up/30' :
               htfBias === 'SHORT' ? 'text-down border-down/30' :
               'text-text-m border-white/[0.08]'
@@ -282,7 +282,7 @@ export default function AnalysisPage({ params }: { params: { symbol: string } })
                   ? ((l.price - currentPrice) / currentPrice) * 100
                   : 0;
                 return (
-                  <div key={i} className="flex items-center justify-between border border-white/[0.06] rounded-[10px] px-3 py-2">
+                  <div key={i} className="flex items-center justify-between border border-white/[0.06] rounded-ctl px-3 py-2">
                     <div className="flex items-center gap-2">
                       <span className={`w-1.5 h-1.5 rounded-full ${l.type === 'support' ? 'bg-up' : 'bg-down'}`} />
                       <span className="text-text-p text-xs num">
@@ -290,8 +290,8 @@ export default function AnalysisPage({ params }: { params: { symbol: string } })
                       </span>
                     </div>
                     <div className="flex items-center gap-2">
-                      <span className="text-text-m text-[10px] num">觸碰 {l.touchCount}×</span>
-                      <span className={`text-[10px] num ${dist > 0 ? 'text-down' : 'text-up'}`}>
+                      <span className="text-text-m text-fs-caption num">觸碰 {l.touchCount}×</span>
+                      <span className={`text-fs-caption num ${dist > 0 ? 'text-down' : 'text-up'}`}>
                         {dist > 0 ? '+' : ''}{dist.toFixed(2)}%
                       </span>
                     </div>
@@ -307,16 +307,16 @@ export default function AnalysisPage({ params }: { params: { symbol: string } })
           <Section title="訂單塊 (Order Blocks)">
             <div className="space-y-1.5">
               {orderBlocks.map((ob, i) => (
-                <div key={i} className={`flex items-center justify-between rounded-[10px] px-3 py-2 border ${ob.type === 'bullish' ? 'border-up/20' : 'border-down/20'}`}>
+                <div key={i} className={`flex items-center justify-between rounded-ctl px-3 py-2 border ${ob.type === 'bullish' ? 'border-up/20' : 'border-down/20'}`}>
                   <div>
                     <p className={`text-xs ${ob.type === 'bullish' ? 'text-up' : 'text-down'}`}>
                       {ob.type === 'bullish' ? '看漲 OB' : '看跌 OB'} · 強度 {ob.strength}/5
                     </p>
-                    <p className="text-text-m text-[10px] num mt-0.5">
+                    <p className="text-text-m text-fs-caption num mt-0.5">
                       {fmtPrice(ob.low)} — {fmtPrice(ob.high)}
                     </p>
                   </div>
-                  <span className="text-text-m text-[10px] num">
+                  <span className="text-text-m text-fs-caption num">
                     {new Date(ob.time).toLocaleDateString('zh-TW', { month: 'short', day: 'numeric' })}
                   </span>
                 </div>
@@ -380,10 +380,10 @@ function IndBox({
   tag?: string;
 }) {
   return (
-    <div className="border border-white/[0.06] rounded-[10px] p-2.5">
+    <div className="border border-white/[0.06] rounded-ctl p-2.5">
       <p className="tlabel mb-1 truncate">{label}</p>
       <p className={`${colorMap[color]} text-xs num truncate`}>{value}</p>
-      {tag && <p className={`${colorMap[color]} text-[10px] mt-0.5 opacity-75`}>{tag}</p>}
+      {tag && <p className={`${colorMap[color]} text-fs-caption mt-0.5 opacity-75`}>{tag}</p>}
     </div>
   );
 }
@@ -406,7 +406,7 @@ function LevelRow({
         <p className={`${c} text-xs`}>{label}</p>
         <p className="text-text-p text-xs num mt-0.5">{range}</p>
       </div>
-      <span className={`${c} text-[10px] border px-1.5 py-0.5 rounded num`} style={{ borderColor: 'currentColor', opacity: 0.7 }}>
+      <span className={`${c} text-fs-caption border px-1.5 py-0.5 rounded num`} style={{ borderColor: 'currentColor', opacity: 0.7 }}>
         {badge}
       </span>
     </div>

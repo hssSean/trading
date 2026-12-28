@@ -273,7 +273,7 @@ const TradeRow = memo(function TradeRow({
           className="absolute top-3.5 right-3.5 w-4 h-4 rounded-full border flex items-center justify-center"
           style={{ borderColor: selected ? '#2DD4BF' : '#3A424E', background: selected ? '#2DD4BF' : 'transparent' }}
         >
-          {selected && <Check className="w-2.5 h-2.5 text-[#0A0D11]" strokeWidth={3} />}
+          {selected && <Check className="w-2.5 h-2.5 text-page" strokeWidth={3} />}
         </div>
       )}
 
@@ -281,7 +281,7 @@ const TradeRow = memo(function TradeRow({
       <div className="flex items-center justify-between mb-3">
         <div className="flex items-center gap-2.5 min-w-0">
           <div
-            className="w-8 h-8 shrink-0 rounded-full flex items-center justify-center text-[12px] font-medium"
+            className="w-8 h-8 shrink-0 rounded-full flex items-center justify-center text-fs-label font-medium"
             style={{
               background: `${trade.direction === 'LONG' ? '#1D9E75' : '#E24B4A'}24`,
               color: trade.direction === 'LONG' ? '#5DCAA5' : '#F09595',
@@ -290,11 +290,11 @@ const TradeRow = memo(function TradeRow({
             {trade.symbol.replace('USDT', '').slice(0, 1)}
           </div>
           <div className="min-w-0">
-            <div className="text-[14px] font-medium text-text-p flex items-center gap-1.5 flex-wrap">
+            <div className="text-fs-body-lg font-medium text-text-p flex items-center gap-1.5 flex-wrap">
               {trade.symbol.replace('USDT', '')}/USDT
               {trade.tier === 'B' && <Tag text="B 輕倉 0.5%" />}
             </div>
-            <div className="text-[11px] text-text-s truncate">
+            <div className="text-fs-note text-text-s truncate">
               {trade.timeframe} · {trade.direction === 'LONG' ? '做多' : '做空'}
               {(isPending || isWaiting || isUnconfirmed) && ` · ${fmtDuration(now - trade.openedAt)}`}
             </div>
@@ -333,7 +333,7 @@ const TradeRow = memo(function TradeRow({
               : RESULT_LABEL[trade.result!];
             return <PillBadge label={label} color={color} />;
           })()}
-          <span className="text-accent text-[12px] num">{trade.score}</span>
+          <span className="text-accent text-fs-label num">{trade.score}</span>
         </div>
       </div>
 
@@ -343,12 +343,12 @@ const TradeRow = memo(function TradeRow({
       {isWaiting && livePx > 0 && distToEntry > 0 && (
         <div className="mb-3">
           <div className="flex items-baseline gap-2.5">
-            <span className="text-[#E6AF5A] text-[30px] leading-none num">
+            <span className="text-amber-2 text-fs-display-m leading-none num">
               {trade.direction === 'LONG' ? '↓' : '↑'}{distToEntry.toFixed(2)}%
             </span>
-            <span className="text-text-m text-[13px]">才進場</span>
+            <span className="text-text-m text-fs-body">才進場</span>
           </div>
-          <div className="text-text-s text-[12px] num mt-1">
+          <div className="text-text-s text-fs-label num mt-1">
             現價 {fmtPrice(livePx)} → 需{trade.direction === 'LONG' ? '跌' : '漲'}到 {fmtPrice(trade.entry)}
           </div>
         </div>
@@ -356,10 +356,10 @@ const TradeRow = memo(function TradeRow({
 
       {/* Waiting: 已觸價等待確認／尚無即時價 */}
       {isWaiting && !(livePx > 0 && distToEntry > 0) && (
-        <div className="text-[12px] mb-3">
+        <div className="text-fs-label mb-3">
           {livePx > 0 ? (
             <>
-              <span className={distToEntry > 0 ? 'text-[#E6AF5A]' : 'text-accent'}>
+              <span className={distToEntry > 0 ? 'text-amber-2' : 'text-accent'}>
                 {distToEntry > 0
                   ? `距進場位 還差 ${distToEntry.toFixed(2)}%`
                   // 2026-08-03：伺服器用 1h K 線 + 時間錨判定成交（route.ts），觸價
@@ -388,17 +388,17 @@ const TradeRow = memo(function TradeRow({
           <div className="flex items-baseline justify-between mb-3">
             <div className="flex items-baseline gap-2.5">
               {liveR !== null && (
-                <span className={`text-[30px] leading-none num ${good ? 'text-up' : 'text-down'}`}>
+                <span className={`text-fs-display-m leading-none num ${good ? 'text-up' : 'text-down'}`}>
                   {good ? '+' : ''}{liveR.toFixed(2)}R
                 </span>
               )}
-              <span className={`text-[15px] num ${good ? 'text-up' : 'text-down'}`}>
+              <span className={`text-fs-lead num ${good ? 'text-up' : 'text-down'}`}>
                 {good ? '+' : ''}{livePnl.toFixed(2)}%
               </span>
             </div>
             <div className="text-right">
-              <div className="text-[11px] text-text-s">現價</div>
-              <div className="text-[13px] text-text-p num">{fmtPrice(livePx)}</div>
+              <div className="text-fs-note text-text-s">現價</div>
+              <div className="text-fs-body text-text-p num">{fmtPrice(livePx)}</div>
             </div>
           </div>
         );
@@ -408,23 +408,23 @@ const TradeRow = memo(function TradeRow({
       {isPending && livePx > 0 && (
         <div className="grid grid-cols-2 gap-1.5 mb-3">
           {isTp1Hit ? (
-            <div className="border border-up/25 rounded-[10px] p-2 text-center">
-              <div className="text-up text-[10px]">TP1 已達標</div>
-              <div className="text-up text-[12px] num mt-0.5">
+            <div className="border border-up/25 rounded-ctl p-2 text-center">
+              <div className="text-up text-fs-caption">TP1 已達標</div>
+              <div className="text-up text-fs-label num mt-0.5">
                 {distTP2 > 0 ? `距TP2 還差 ${distTP2.toFixed(2)}%` : `已超過 TP2 ${Math.abs(distTP2).toFixed(2)}%`}
               </div>
             </div>
           ) : (
-            <div className="border border-white/[0.06] rounded-[10px] p-2 text-center">
+            <div className="border border-white/[0.06] rounded-ctl p-2 text-center">
               <div className="tlabel">距 TP1</div>
-              <div className={`text-[12px] num mt-0.5 ${distTP1 > 0 ? 'text-up/80' : 'text-up'}`}>
+              <div className={`text-fs-label num mt-0.5 ${distTP1 > 0 ? 'text-up/80' : 'text-up'}`}>
                 {distTP1 > 0 ? `還差 ${distTP1.toFixed(2)}%` : `超過 ${Math.abs(distTP1).toFixed(2)}%`}
               </div>
             </div>
           )}
-          <div className={`rounded-[10px] p-2 text-center border ${nearSL ? 'border-down/40' : 'border-white/[0.06]'}`}>
-            <div className={`text-[10px] ${nearSL ? 'text-down' : 'tlabel'}`}>{nearSL ? '接近止損' : '距 SL'}</div>
-            <div className={`text-[12px] num mt-0.5 ${nearSL ? 'text-down' : 'text-text-s'}`}>
+          <div className={`rounded-ctl p-2 text-center border ${nearSL ? 'border-down/40' : 'border-white/[0.06]'}`}>
+            <div className={`text-fs-caption ${nearSL ? 'text-down' : 'tlabel'}`}>{nearSL ? '接近止損' : '距 SL'}</div>
+            <div className={`text-fs-label num mt-0.5 ${nearSL ? 'text-down' : 'text-text-s'}`}>
               {distSL >= 0 ? `緩衝 ${distSL.toFixed(2)}%` : `穿越 ${Math.abs(distSL).toFixed(2)}%`}
             </div>
           </div>
@@ -452,7 +452,7 @@ const TradeRow = memo(function TradeRow({
 
       {isWatchingTp2 && livePx > 0 && (
         <div className="grid grid-cols-2 gap-1.5 mb-2">
-          <div className="border border-up/25 rounded-[10px] p-2 text-center">
+          <div className="border border-up/25 rounded-ctl p-2 text-center">
             {/* 2026-08-26：原本無條件顯示「請手動平掉 50%」，對真倉使用者是
                 **錯的指示**——真倉的 TP1 是預掛在交易所的 reduceOnly 條件單
                 （orderLifecycle.ts decideTp1OrderPlacement），觸價由交易所
@@ -464,28 +464,28 @@ const TradeRow = memo(function TradeRow({
               const pct = Math.round(TP1_PARTIAL_FRACTION * 100);
               // 真倉且 TP1 條件單掛在交易所上 → 已經自動平了，使用者不用做事
               if (trade.tp1OrderPlaced === true) {
-                return <div className="text-up text-[10px]">TP1 已達標 · 交易所已自動平 {pct}% · 追蹤TP2</div>;
+                return <div className="text-up text-fs-caption">TP1 已達標 · 交易所已自動平 {pct}% · 追蹤TP2</div>;
               }
               // 真倉但 TP1 單沒掛上 → 這是異常（2026-08-23 Redis 空窗期就是
               // 這種狀態：進場單有、live-runner 死了所以 TP1 單從沒掛上，
               // 價格穿過 TP1 什麼都沒發生）。不能沉默，也不能假裝已自動處理。
               if (trade.executedOnExchange === true && trade.tp1OrderPlaced === false) {
-                return <div className="text-down text-[10px]">⚠ TP1 已達標，但交易所沒有 {pct}% 停利單 · 請檢查</div>;
+                return <div className="text-down text-fs-caption">⚠ TP1 已達標，但交易所沒有 {pct}% 停利單 · 請檢查</div>;
               }
               // DB 模擬：系統從不下單，本來就要手動
               if (trade.executedOnExchange === false) {
-                return <div className="text-up text-[10px]">TP1 已鎖定 · 請手動平掉 {pct}% · 追蹤TP2</div>;
+                return <div className="text-up text-fs-caption">TP1 已鎖定 · 請手動平掉 {pct}% · 追蹤TP2</div>;
               }
               // 判斷不出來（欄位讀不到）→ 不對任一邊斷言
-              return <div className="text-up text-[10px]">TP1 已鎖定 · {pct}% 部分停利 · 追蹤TP2</div>;
+              return <div className="text-up text-fs-caption">TP1 已鎖定 · {pct}% 部分停利 · 追蹤TP2</div>;
             })()}
-            <div className="text-up text-[12px] num mt-0.5">
+            <div className="text-up text-fs-label num mt-0.5">
               {distTP2 > 0 ? `距TP2 還差 ${distTP2.toFixed(2)}%` : `已超過TP2 ${Math.abs(distTP2).toFixed(2)}%`}
             </div>
           </div>
-          <div className="border border-white/[0.06] rounded-[10px] p-2 text-center">
+          <div className="border border-white/[0.06] rounded-ctl p-2 text-center">
             <div className="tlabel">現價</div>
-            <div className="text-text-s text-[12px] num mt-0.5">{fmtPrice(livePx)}</div>
+            <div className="text-text-s text-fs-label num mt-0.5">{fmtPrice(livePx)}</div>
           </div>
         </div>
       )}
@@ -497,22 +497,22 @@ const TradeRow = memo(function TradeRow({
         const advice = tp1StopAdvice(trade);
         if (advice.kind === 'managed_unknown') {
           return (
-            <div className="bg-accent/[0.08] rounded-[10px] px-3 py-2 mb-3">
-              <p className="text-[11px] text-text-s">移動止損由系統在交易所自動管理（價位同步中）</p>
+            <div className="bg-accent/[0.08] rounded-ctl px-3 py-2 mb-3">
+              <p className="text-fs-note text-text-s">移動止損由系統在交易所自動管理（價位同步中）</p>
             </div>
           );
         }
         const stopLvl = advice.stop;
         const lockedR = advice.kind === 'moved' ? advice.lockedR : 0;
         return (
-          <div className="flex items-center justify-between bg-accent/[0.08] rounded-[10px] px-3 py-2 mb-3">
+          <div className="flex items-center justify-between bg-accent/[0.08] rounded-ctl px-3 py-2 mb-3">
             <div>
-              <div className="text-[11px] text-text-s">
+              <div className="text-fs-note text-text-s">
                 {advice.kind === 'moved' && advice.byExchange ? '移動止損（交易所已掛）' : '移動止損（請移到這）'}
               </div>
-              <div className="text-[15px] text-accent num mt-0.5">{fmtPrice(stopLvl)}</div>
+              <div className="text-fs-lead text-accent num mt-0.5">{fmtPrice(stopLvl)}</div>
             </div>
-            <p className="text-[10px] text-right leading-4 text-text-m">
+            <p className="text-fs-caption text-right leading-4 text-text-m">
               {lockedR >= 0.05 ? `已鎖 +${lockedR.toFixed(1)}R` : '保本（無虧損風險）'}<br/>
               碰到即以此價出場
             </p>
@@ -541,12 +541,12 @@ const TradeRow = memo(function TradeRow({
               />
             </div>
             {plan.belowMinNotional && (
-              <p className="text-[#E6AF5A] text-[10px] mt-1.5">低於交易所最低下單額 5U</p>
+              <p className="text-amber-2 text-fs-caption mt-1.5">低於交易所最低下單額 5U</p>
             )}
             {/* 跟 SignalCard 同一段提示：名目撞到上限被縮小過，「止損虧損」
                 那格因此低於設定的風險%，不講會看起來像算錯了。 */}
             {plan.notionalCapped && !plan.belowMinNotional && (
-              <p className="text-[#E6AF5A] text-[10px] mt-1.5">
+              <p className="text-amber-2 text-fs-caption mt-1.5">
                 止損距離僅 {slPct.toFixed(2)}%，倉位已縮至上限（本金約帳戶 20%），實際風險低於 {+effRisk.toFixed(2)}%
               </p>
             )}
@@ -560,8 +560,8 @@ const TradeRow = memo(function TradeRow({
       {isTp1Hit && (() => {
         const advice = tp1StopAdvice(trade);
         return (
-          <div className="mb-3 bg-accent/[0.06] rounded-[10px] px-3 py-2">
-            <p className="text-accent/85 text-[11px]">
+          <div className="mb-3 bg-accent/[0.06] rounded-ctl px-3 py-2">
+            <p className="text-accent/85 text-fs-note">
               {advice.kind === 'moved' ? (
                 <>TP1 已達標，止損{advice.byExchange ? '已由系統移至' : '目前在'} <span className="num text-accent">{fmtPrice(advice.stop)}</span>
                   {advice.lockedR >= 0.05 ? `（鎖 +${advice.lockedR.toFixed(1)}R）` : '（保本）'}，繼續持有等待 TP2</>
@@ -585,13 +585,13 @@ const TradeRow = memo(function TradeRow({
           )}
           {trade.reasons && trade.reasons.length > 0 && (
             <details className="group mt-2.5 border-t border-white/[0.06] pt-2">
-              <summary className="flex items-center justify-between cursor-pointer list-none text-[11px]">
+              <summary className="flex items-center justify-between cursor-pointer list-none text-fs-note">
                 <span className="text-text-s">{trade.reasons.length} 項訊號依據</span>
                 <span className="text-accent">展開 ▾</span>
               </summary>
               <div className="mt-1.5">
                 {trade.reasons.map((r, i) => (
-                  <p key={i} className="text-[#5A7A8A] text-[10px] leading-[1.5]">› {r}</p>
+                  <p key={i} className="text-[#5A7A8A] text-fs-caption leading-[1.5]">› {r}</p>
                 ))}
               </div>
             </details>
@@ -607,11 +607,11 @@ const TradeRow = memo(function TradeRow({
             onChange={e => setNoteText(e.target.value)}
             placeholder="個人備註、市場觀察…"
             rows={2}
-            className="w-full bg-card-2 border border-white/[0.06] rounded-[10px] px-3 py-2 text-xs text-text-p resize-none outline-none mb-2"
+            className="w-full bg-card-2 border border-white/[0.06] rounded-ctl px-3 py-2 text-xs text-text-p resize-none outline-none mb-2"
           />
           <div className="flex gap-2">
             <button onClick={() => { updateTrade(trade.id, { entryNotes: noteText }); setEditingNote(null); }}
-              className="flex-1 py-1.5 rounded-full bg-accent text-[#0A0D11] text-xs font-medium">儲存</button>
+              className="flex-1 py-1.5 rounded-full bg-accent text-page text-xs font-medium">儲存</button>
             <button onClick={() => setEditingNote(null)}
               className="px-3 py-1.5 rounded-full border border-white/[0.08] text-text-s text-xs">取消</button>
           </div>
@@ -627,7 +627,7 @@ const TradeRow = memo(function TradeRow({
           </div>
           {trade.entryNotes && !selectMode && (
             <button onClick={() => { setEditingNote(trade.id); setNoteText(trade.entryNotes ?? ''); }}
-              className="text-text-m text-[11px] shrink-0">編輯</button>
+              className="text-text-m text-fs-note shrink-0">編輯</button>
           )}
         </div>
       )}
@@ -638,13 +638,13 @@ const TradeRow = memo(function TradeRow({
         const acct = accountPnlPct(trade);
         return (
           <div className="flex items-center justify-between mt-1 pt-2 border-t border-white/[0.05]">
-            <span className="text-text-m text-[11px] num">出場 {fmtPrice(trade.exitPrice)}</span>
+            <span className="text-text-m text-fs-note num">出場 {fmtPrice(trade.exitPrice)}</span>
             <span className="text-right">
-              <span className={`text-[13px] num ${isWin ? 'text-accent' : 'text-down'}`}>
+              <span className={`text-fs-body num ${isWin ? 'text-accent' : 'text-down'}`}>
                 {trade.pnlPercent !== undefined ? `${trade.pnlPercent >= 0 ? '+' : ''}${trade.pnlPercent}%` : '—'}
               </span>
               {r !== null && (
-                <span className="block text-[10px] text-text-m num">
+                <span className="block text-fs-caption text-text-m num">
                   {r >= 0 ? '+' : ''}{r.toFixed(1)}R{acct !== null ? ` · 帳戶 ${acct >= 0 ? '+' : ''}${acct.toFixed(2)}%` : ''}
                 </span>
               )}
@@ -655,13 +655,13 @@ const TradeRow = memo(function TradeRow({
 
       {/* Timestamp + actions */}
       <div className="flex items-center justify-between mt-2 pt-2 border-t border-white/[0.06]">
-        <span className="text-text-m text-[11px] num">{fmtDate(trade.openedAt)}</span>
+        <span className="text-text-m text-fs-note num">{fmtDate(trade.openedAt)}</span>
         {!selectMode && <div className="flex gap-2 flex-wrap justify-end">
           <a
             href={`https://www.tradingview.com/chart/?symbol=BINANCE:${trade.symbol}`}
             target="_blank"
             rel="noopener noreferrer"
-            className="flex items-center gap-1.5 text-[11px] px-2.5 py-1 rounded-full text-accent border border-accent/25 active:opacity-70"
+            className="flex items-center gap-1.5 text-fs-note px-2.5 py-1 rounded-full text-accent border border-accent/25 active:opacity-70"
           >
             <LineChart className="w-3.5 h-3.5" />圖表
           </a>
@@ -676,10 +676,10 @@ const TradeRow = memo(function TradeRow({
               // （解鎖推播/已解鎖），這兩處本來就是同一個函式，文案本來就該
               // 一致，只有這裡當初寫錯。
               title="解除 symbol 追蹤鎖，不會取消這筆掛單本身"
-              className={`text-[11px] px-2.5 py-1 rounded-full border transition-colors ${
+              className={`text-fs-note px-2.5 py-1 rounded-full border transition-colors ${
                 unlocked
                   ? 'text-accent border-accent/30'
-                  : 'text-[#E6AF5A] border-[#E6AF5A]/30 active:opacity-70'
+                  : 'text-amber-2 border-amber-2/30 active:opacity-70'
               }`}
             >
               {unlocked ? '已解鎖' : '解鎖追蹤'}
@@ -690,7 +690,7 @@ const TradeRow = memo(function TradeRow({
               <button
                 onClick={() => handleManualUnlock(trade.symbol)}
                 title="解除 LINE 推播鎖定"
-                className={`text-[11px] px-2.5 py-1 rounded-full border transition-colors ${
+                className={`text-fs-note px-2.5 py-1 rounded-full border transition-colors ${
                   unlocked
                     ? 'text-accent border-accent/30'
                     : 'text-text-m border-white/[0.08] active:opacity-70'
@@ -704,7 +704,7 @@ const TradeRow = memo(function TradeRow({
                   entry: trade.entry, tp1: trade.tp1, tp2: trade.tp2, sl: trade.stopLoss,
                   executedOnExchange: trade.executedOnExchange,
                 })}
-                className="flex items-center gap-1.5 text-[11px] px-2.5 py-1 rounded-full border border-white/[0.08] text-text-s active:opacity-70"
+                className="flex items-center gap-1.5 text-fs-note px-2.5 py-1 rounded-full border border-white/[0.08] text-text-s active:opacity-70"
               >
                 <FileText className="w-3.5 h-3.5" />手動記錄
               </button>
@@ -717,7 +717,7 @@ const TradeRow = memo(function TradeRow({
                 deleteTradePermanently(trade.id);
               }
             }}
-            className="text-[11px] px-2 py-1 rounded-full text-text-m active:opacity-70"
+            className="text-fs-note px-2 py-1 rounded-full text-text-m active:opacity-70"
           >
             刪除
           </button>
@@ -1311,15 +1311,15 @@ export default function TradesPage() {
   return (
     <div className="flex flex-col h-full">
       {/* Header */}
-      <div className="px-3 pt-14 pb-2.5 safe-top border-b border-[#1B222B] shrink-0">
+      <div className="px-3 pt-14 pb-2.5 safe-top border-b border-hair shrink-0">
         <div className="flex items-center mb-2.5">
           <div>
-            <h1 className="text-[#E8ECF1] text-[15px] font-medium tracking-[0.05em]">交易紀錄 <span className="text-[#565E6B] text-[11px] font-normal">（舊策略）</span></h1>
-            <p className="text-[#565E6B] text-[10px] mt-0.5 num">
+            <h1 className="text-t1 text-fs-lead font-medium tracking-[0.05em]">交易紀錄 <span className="text-faint text-fs-note font-normal">（舊策略）</span></h1>
+            <p className="text-faint text-fs-caption mt-0.5 num">
               {closed.length} 已結束 · {pending.length} 持倉
-              {watchingTp2.length > 0 && <span className="text-[#0ECB81]"> · {watchingTp2.length} 追蹤TP2</span>}
-              {waiting.length > 0 && <span className="text-[#C99A2E]"> · {waiting.length} 掛單中</span>}
-              {unconfirmed.length > 0 && <span className="text-[#565E6B]"> · {unconfirmed.length} 同步中</span>}
+              {watchingTp2.length > 0 && <span className="text-up"> · {watchingTp2.length} 追蹤TP2</span>}
+              {waiting.length > 0 && <span className="text-amber"> · {waiting.length} 掛單中</span>}
+              {unconfirmed.length > 0 && <span className="text-faint"> · {unconfirmed.length} 同步中</span>}
             </p>
           </div>
           <span className="flex-1" />
@@ -1327,11 +1327,11 @@ export default function TradesPage() {
             <button
               onClick={handleSync}
               disabled={syncing}
-              className="text-[#2DD4BF] text-[11px] px-2.5 py-1 border border-[#2DD4BF]/40 rounded disabled:opacity-40 active:bg-[#141A21]"
+              className="text-accent text-fs-note px-2.5 py-1 border border-accent/40 rounded disabled:opacity-40 active:bg-panel-2"
             >
               {syncing ? (
                 <span className="flex items-center gap-1">
-                  <span className="w-2.5 h-2.5 border-[1.5px] border-[#2DD4BF] border-t-transparent rounded-full animate-spin inline-block" />
+                  <span className="w-2.5 h-2.5 border-[1.5px] border-accent border-t-transparent rounded-full animate-spin inline-block" />
                   同步中
                 </span>
               ) : '同步紀錄'}
@@ -1341,19 +1341,19 @@ export default function TradesPage() {
               value={exportSince}
               onChange={e => setExportSince(e.target.value)}
               title="只匯出這天之後開倉的交易（樣本外驗證用，留空＝匯出全部）"
-              className="text-[#8A94A2] text-[11px] px-1.5 py-1 border border-[#232B35] rounded bg-transparent"
+              className="text-sub text-fs-note px-1.5 py-1 border border-hair-2 rounded bg-transparent"
             />
             <button
               onClick={exportCsv}
               disabled={exporting}
-              className="text-[#8A94A2] text-[11px] px-2.5 py-1 border border-[#232B35] rounded disabled:opacity-40 active:bg-[#141A21]"
+              className="text-sub text-fs-note px-2.5 py-1 border border-hair-2 rounded disabled:opacity-40 active:bg-panel-2"
             >
               {exporting ? '匯出中…' : '匯出'}
             </button>
             <button
               onClick={() => { setSelectMode(v => !v); setSelectedIds(new Set()); setEditingNote(null); }}
-              className={`text-[11px] px-2.5 py-1 border rounded active:bg-[#141A21] ${
-                selectMode ? 'text-[#F6465D] border-[#F6465D]/40' : 'text-[#565E6B] border-[#1B222B]'
+              className={`text-fs-note px-2.5 py-1 border rounded active:bg-panel-2 ${
+                selectMode ? 'text-down border-down/40' : 'text-faint border-hair'
               }`}
             >
               {selectMode ? '取消' : '選取'}
@@ -1362,7 +1362,7 @@ export default function TradesPage() {
         </div>
         {syncMsg && (
           <div className={`mb-2 px-3 py-2 rounded text-xs border ${
-            syncMsg.includes('失敗') ? 'border-[#F6465D]/30 text-[#F6465D]' : 'border-[#2DD4BF]/30 text-[#2DD4BF]'
+            syncMsg.includes('失敗') ? 'border-down/30 text-down' : 'border-accent/30 text-accent'
           }`}>
             {syncMsg}
           </div>
@@ -1387,72 +1387,72 @@ export default function TradesPage() {
           <div className="mb-2">
             <button
               onClick={() => setShowDetailStats(v => !v)}
-              className="w-full flex items-center justify-between px-3 py-2 bg-[#0D0D16] rounded-xl border border-[#1B222B] text-xs text-[#565E6B] active:opacity-70"
+              className="w-full flex items-center justify-between px-3 py-2 bg-sheet rounded-xl border border-hair text-xs text-faint active:opacity-70"
             >
               <span className="font-semibold">詳細績效分析</span>
               <span>{showDetailStats ? '▲ 收起' : '▼ 展開'}</span>
             </button>
             {showDetailStats && (
-              <div className="mt-1.5 bg-[#0D0D16] border border-[#1B222B] rounded-xl p-3 space-y-3">
+              <div className="mt-1.5 bg-sheet border border-hair rounded-xl p-3 space-y-3">
                 {/* Direction breakdown */}
                 <div>
-                  <p className="text-[#3A424E] text-[9px] uppercase font-bold tracking-widest mb-1.5">多/空勝率</p>
+                  <p className="text-dim text-fs-micro uppercase font-bold tracking-widest mb-1.5">多/空勝率</p>
                   <div className="grid grid-cols-2 gap-2">
-                    <div className="bg-[#0A1A10] rounded-lg px-3 py-2">
-                      <p className="text-[#0ECB81] text-[9px] font-bold mb-0.5">▲ 做多 ({longClosed.length}筆)</p>
-                      <p className={`text-base font-extrabold ${longWinRate !== null && longWinRate >= 50 ? 'text-[#0ECB81]' : 'text-[#F6465D]'}`}>
+                    <div className="bg-up-bg rounded-lg px-3 py-2">
+                      <p className="text-up text-fs-micro font-bold mb-0.5">▲ 做多 ({longClosed.length}筆)</p>
+                      <p className={`text-base font-extrabold ${longWinRate !== null && longWinRate >= 50 ? 'text-up' : 'text-down'}`}>
                         {longWinRate !== null ? `${longWinRate}%` : '—'}
                       </p>
-                      <p className="text-[#3A424E] text-[9px]">{longWins.length}W {longClosed.length - longWins.length}L</p>
+                      <p className="text-dim text-fs-micro">{longWins.length}W {longClosed.length - longWins.length}L</p>
                     </div>
-                    <div className="bg-[#1A0A0A] rounded-lg px-3 py-2">
-                      <p className="text-[#F6465D] text-[9px] font-bold mb-0.5">▼ 做空 ({shortClosed.length}筆)</p>
-                      <p className={`text-base font-extrabold ${shortWinRate !== null && shortWinRate >= 50 ? 'text-[#0ECB81]' : 'text-[#F6465D]'}`}>
+                    <div className="bg-down-bg rounded-lg px-3 py-2">
+                      <p className="text-down text-fs-micro font-bold mb-0.5">▼ 做空 ({shortClosed.length}筆)</p>
+                      <p className={`text-base font-extrabold ${shortWinRate !== null && shortWinRate >= 50 ? 'text-up' : 'text-down'}`}>
                         {shortWinRate !== null ? `${shortWinRate}%` : '—'}
                       </p>
-                      <p className="text-[#3A424E] text-[9px]">{shortWins.length}W {shortClosed.length - shortWins.length}L</p>
+                      <p className="text-dim text-fs-micro">{shortWins.length}W {shortClosed.length - shortWins.length}L</p>
                     </div>
                   </div>
                 </div>
 
                 {/* Avg win / loss + consecutive + hold time */}
                 <div>
-                  <p className="text-[#3A424E] text-[9px] uppercase font-bold tracking-widest mb-1.5">損益分析</p>
+                  <p className="text-dim text-fs-micro uppercase font-bold tracking-widest mb-1.5">損益分析</p>
                   <div className="grid grid-cols-4 gap-1.5">
-                    <div className="bg-[#0F141A] rounded-lg px-2 py-1.5 text-center">
-                      <p className="text-[#3A424E] text-[8px]">平均獲利</p>
-                      <p className="text-[#0ECB81] text-xs font-bold">{avgWin ? `+${avgWin}%` : '—'}</p>
+                    <div className="bg-panel rounded-lg px-2 py-1.5 text-center">
+                      <p className="text-dim text-fs-nano">平均獲利</p>
+                      <p className="text-up text-xs font-bold">{avgWin ? `+${avgWin}%` : '—'}</p>
                     </div>
-                    <div className="bg-[#0F141A] rounded-lg px-2 py-1.5 text-center">
-                      <p className="text-[#3A424E] text-[8px]">平均虧損</p>
-                      <p className="text-[#F6465D] text-xs font-bold">{avgLoss ? `${avgLoss}%` : '—'}</p>
+                    <div className="bg-panel rounded-lg px-2 py-1.5 text-center">
+                      <p className="text-dim text-fs-nano">平均虧損</p>
+                      <p className="text-down text-xs font-bold">{avgLoss ? `${avgLoss}%` : '—'}</p>
                     </div>
-                    <div className="bg-[#0F141A] rounded-lg px-2 py-1.5 text-center">
-                      <p className="text-[#3A424E] text-[8px]">最大連虧</p>
-                      <p className={`text-xs font-bold ${maxConsecLoss >= 3 ? 'text-red-400' : 'text-[#8A94A2]'}`}>{maxConsecLoss}筆</p>
+                    <div className="bg-panel rounded-lg px-2 py-1.5 text-center">
+                      <p className="text-dim text-fs-nano">最大連虧</p>
+                      <p className={`text-xs font-bold ${maxConsecLoss >= 3 ? 'text-red-400' : 'text-sub'}`}>{maxConsecLoss}筆</p>
                     </div>
-                    <div className="bg-[#0F141A] rounded-lg px-2 py-1.5 text-center">
-                      <p className="text-[#3A424E] text-[8px]">平均持倉</p>
-                      <p className="text-[#8A94A2] text-xs font-bold">{avgHoldTime ?? '—'}</p>
+                    <div className="bg-panel rounded-lg px-2 py-1.5 text-center">
+                      <p className="text-dim text-fs-nano">平均持倉</p>
+                      <p className="text-sub text-xs font-bold">{avgHoldTime ?? '—'}</p>
                     </div>
                   </div>
                 </div>
 
                 {/* RR analysis */}
                 <div>
-                  <p className="text-[#3A424E] text-[9px] uppercase font-bold tracking-widest mb-1.5">風報比分析</p>
+                  <p className="text-dim text-fs-micro uppercase font-bold tracking-widest mb-1.5">風報比分析</p>
                   <div className="grid grid-cols-3 gap-1.5">
-                    <div className="bg-[#0F141A] rounded-lg px-2 py-1.5 text-center">
-                      <p className="text-[#3A424E] text-[8px]">計畫 RR（到 TP2）</p>
-                      <p className="text-[#8A94A2] text-xs font-bold">{avgPlannedRR ? `1:${avgPlannedRR}` : '—'}</p>
+                    <div className="bg-panel rounded-lg px-2 py-1.5 text-center">
+                      <p className="text-dim text-fs-nano">計畫 RR（到 TP2）</p>
+                      <p className="text-sub text-xs font-bold">{avgPlannedRR ? `1:${avgPlannedRR}` : '—'}</p>
                     </div>
-                    <div className="bg-[#0F141A] rounded-lg px-2 py-1.5 text-center">
-                      <p className="text-[#3A424E] text-[8px]">實際達成 RR</p>
-                      <p className={`text-xs font-bold ${avgActualRR ? 'text-[#0ECB81]' : 'text-[#3A424E]'}`}>{avgActualRR ? `1:${avgActualRR}` : '—'}</p>
+                    <div className="bg-panel rounded-lg px-2 py-1.5 text-center">
+                      <p className="text-dim text-fs-nano">實際達成 RR</p>
+                      <p className={`text-xs font-bold ${avgActualRR ? 'text-up' : 'text-dim'}`}>{avgActualRR ? `1:${avgActualRR}` : '—'}</p>
                     </div>
-                    <div className="bg-[#0F141A] rounded-lg px-2 py-1.5 text-center">
-                      <p className="text-[#3A424E] text-[8px]">每筆期望值</p>
-                      <p className={`text-xs font-bold ${expectedValue ? (parseFloat(expectedValue) >= 0 ? 'text-[#0ECB81]' : 'text-red-400') : 'text-[#3A424E]'}`}>
+                    <div className="bg-panel rounded-lg px-2 py-1.5 text-center">
+                      <p className="text-dim text-fs-nano">每筆期望值</p>
+                      <p className={`text-xs font-bold ${expectedValue ? (parseFloat(expectedValue) >= 0 ? 'text-up' : 'text-red-400') : 'text-dim'}`}>
                         {expectedValue ? `${parseFloat(expectedValue) >= 0 ? '+' : ''}${expectedValue}%` : '—'}
                       </p>
                     </div>
@@ -1463,19 +1463,19 @@ export default function TradesPage() {
                 {equityCurve.length >= 2 && (
                   <div>
                     <div className="flex items-center justify-between mb-1.5">
-                      <p className="text-[#3A424E] text-[9px] uppercase font-bold tracking-widest">資產曲線</p>
-                      <div className="flex gap-3 text-[9px]">
-                        <span className="text-[#565E6B]">
-                          累積 <span className={parseFloat((equityCurve[equityCurve.length - 1] ?? 0).toString()) >= 0 ? 'text-[#0ECB81] font-bold' : 'text-red-400 font-bold'}>
+                      <p className="text-dim text-fs-micro uppercase font-bold tracking-widest">資產曲線</p>
+                      <div className="flex gap-3 text-fs-micro">
+                        <span className="text-faint">
+                          累積 <span className={parseFloat((equityCurve[equityCurve.length - 1] ?? 0).toString()) >= 0 ? 'text-up font-bold' : 'text-red-400 font-bold'}>
                             {(equityCurve[equityCurve.length - 1] ?? 0) >= 0 ? '+' : ''}{equityCurve[equityCurve.length - 1]}%
                           </span>
                         </span>
                         {maxDrawdown && parseFloat(maxDrawdown) > 0 && (
-                          <span className="text-[#565E6B]">最大回撤 <span className="text-red-400 font-bold">-{maxDrawdown}%</span></span>
+                          <span className="text-faint">最大回撤 <span className="text-red-400 font-bold">-{maxDrawdown}%</span></span>
                         )}
                       </div>
                     </div>
-                    <div className="bg-[#0A0D11] rounded-xl p-2">
+                    <div className="bg-page rounded-xl p-2">
                       <EquityCurve data={equityCurve} />
                     </div>
                   </div>
@@ -1484,13 +1484,13 @@ export default function TradesPage() {
                 {/* Monthly P&L */}
                 {monthlyPnl.length > 0 && (
                   <div>
-                    <p className="text-[#3A424E] text-[9px] uppercase font-bold tracking-widest mb-1.5">月度損益</p>
+                    <p className="text-dim text-fs-micro uppercase font-bold tracking-widest mb-1.5">月度損益</p>
                     <div className="grid gap-1" style={{ gridTemplateColumns: `repeat(${monthlyPnl.length}, 1fr)` }}>
                       {monthlyPnl.map(m => (
                         <div key={m.key} className={`rounded-lg px-1.5 py-2 text-center border ${m.pnl >= 0 ? 'bg-green-400/5 border-green-400/20' : 'bg-red-400/5 border-red-400/20'}`}>
-                          <p className="text-[#3A424E] text-[8px] mb-0.5">{m.key.slice(5)}</p>
-                          <p className={`text-xs font-bold ${m.pnl >= 0 ? 'text-[#0ECB81]' : 'text-red-400'}`}>{m.pnl >= 0 ? '+' : ''}{m.pnl}%</p>
-                          <p className="text-[#3A424E] text-[7px] mt-0.5">{m.wins}W/{m.total - m.wins}L</p>
+                          <p className="text-dim text-fs-nano mb-0.5">{m.key.slice(5)}</p>
+                          <p className={`text-xs font-bold ${m.pnl >= 0 ? 'text-up' : 'text-red-400'}`}>{m.pnl >= 0 ? '+' : ''}{m.pnl}%</p>
+                          <p className="text-dim text-fs-pico mt-0.5">{m.wins}W/{m.total - m.wins}L</p>
                         </div>
                       ))}
                     </div>
@@ -1500,17 +1500,17 @@ export default function TradesPage() {
                 {/* TF win rate */}
                 {tfStats.length > 0 && (
                   <div>
-                    <p className="text-[#3A424E] text-[9px] uppercase font-bold tracking-widest mb-1.5">時框效益</p>
+                    <p className="text-dim text-fs-micro uppercase font-bold tracking-widest mb-1.5">時框效益</p>
                     <div className="space-y-1">
                       {tfStats.map(r => (
                         <div key={r.tf} className="flex items-center gap-2">
-                          <span className="text-[#E8ECF1] text-[10px] font-mono w-8 shrink-0">{r.tf}</span>
-                          <div className="flex-1 h-3 bg-[#141A21] rounded-full overflow-hidden">
+                          <span className="text-t1 text-fs-caption font-mono w-8 shrink-0">{r.tf}</span>
+                          <div className="flex-1 h-3 bg-panel-2 rounded-full overflow-hidden">
                             <div className="h-full rounded-full" style={{ width: `${r.wr}%`, background: r.wr >= 60 ? '#0ECB81' : r.wr >= 45 ? '#2DD4BF' : '#F6465D' }} />
                           </div>
-                          <span className="text-[10px] font-bold w-8 text-right shrink-0" style={{ color: r.wr >= 60 ? '#0ECB81' : r.wr >= 45 ? '#2DD4BF' : '#F6465D' }}>{r.wr}%</span>
-                          <span className="text-[#3A424E] text-[9px] w-8 text-right shrink-0">{r.total}筆</span>
-                          <span className={`text-[9px] w-10 text-right shrink-0 ${r.avgPnl >= 0 ? 'text-[#0ECB81]' : 'text-red-400'}`}>{r.avgPnl >= 0 ? '+' : ''}{r.avgPnl}%</span>
+                          <span className="text-fs-caption font-bold w-8 text-right shrink-0" style={{ color: r.wr >= 60 ? '#0ECB81' : r.wr >= 45 ? '#2DD4BF' : '#F6465D' }}>{r.wr}%</span>
+                          <span className="text-dim text-fs-micro w-8 text-right shrink-0">{r.total}筆</span>
+                          <span className={`text-fs-micro w-10 text-right shrink-0 ${r.avgPnl >= 0 ? 'text-up' : 'text-red-400'}`}>{r.avgPnl >= 0 ? '+' : ''}{r.avgPnl}%</span>
                         </div>
                       ))}
                     </div>
@@ -1520,18 +1520,18 @@ export default function TradesPage() {
                 {/* Score range analysis */}
                 {scoreRanges.length > 0 && (
                   <div>
-                    <p className="text-[#3A424E] text-[9px] uppercase font-bold tracking-widest mb-1.5">評分效益（高分 = 高勝率？）</p>
+                    <p className="text-dim text-fs-micro uppercase font-bold tracking-widest mb-1.5">評分效益（高分 = 高勝率？）</p>
                     <div className="space-y-1">
                       {scoreRanges.map(r => (
                         <div key={r.label} className="flex items-center gap-2">
-                          <span className="text-[#2DD4BF] text-[10px] font-mono w-12 shrink-0">{r.label}分</span>
-                          <div className="flex-1 h-3 bg-[#141A21] rounded-full overflow-hidden">
+                          <span className="text-accent text-fs-caption font-mono w-12 shrink-0">{r.label}分</span>
+                          <div className="flex-1 h-3 bg-panel-2 rounded-full overflow-hidden">
                             <div className="h-full rounded-full" style={{ width: `${r.wr ?? 0}%`, background: (r.wr ?? 0) >= 60 ? '#0ECB81' : (r.wr ?? 0) >= 45 ? '#2DD4BF' : '#F6465D' }} />
                           </div>
-                          <span className="text-[10px] font-bold w-8 text-right shrink-0" style={{ color: (r.wr ?? 0) >= 60 ? '#0ECB81' : (r.wr ?? 0) >= 45 ? '#2DD4BF' : '#F6465D' }}>{r.wr ?? '—'}%</span>
-                          <span className="text-[#3A424E] text-[9px] w-8 text-right shrink-0">{r.total}筆</span>
+                          <span className="text-fs-caption font-bold w-8 text-right shrink-0" style={{ color: (r.wr ?? 0) >= 60 ? '#0ECB81' : (r.wr ?? 0) >= 45 ? '#2DD4BF' : '#F6465D' }}>{r.wr ?? '—'}%</span>
+                          <span className="text-dim text-fs-micro w-8 text-right shrink-0">{r.total}筆</span>
                           {r.avgPnl !== null && (
-                            <span className={`text-[9px] w-10 text-right shrink-0 ${r.avgPnl >= 0 ? 'text-[#0ECB81]' : 'text-red-400'}`}>{r.avgPnl >= 0 ? '+' : ''}{r.avgPnl}%</span>
+                            <span className={`text-fs-micro w-10 text-right shrink-0 ${r.avgPnl >= 0 ? 'text-up' : 'text-red-400'}`}>{r.avgPnl >= 0 ? '+' : ''}{r.avgPnl}%</span>
                           )}
                         </div>
                       ))}
@@ -1542,16 +1542,16 @@ export default function TradesPage() {
                 {/* Signal reason win rate */}
                 {reasonStats.length > 0 && (
                   <div>
-                    <p className="text-[#3A424E] text-[9px] uppercase font-bold tracking-widest mb-1.5">信號因子效益（哪個條件最準）</p>
+                    <p className="text-dim text-fs-micro uppercase font-bold tracking-widest mb-1.5">信號因子效益（哪個條件最準）</p>
                     <div className="space-y-1">
                       {reasonStats.map(r => (
                         <div key={r.label} className="flex items-center gap-2">
-                          <span className="text-[#8A94A2] text-[9px] flex-1 truncate">{r.label}</span>
-                          <div className="w-20 h-2.5 bg-[#141A21] rounded-full overflow-hidden shrink-0">
+                          <span className="text-sub text-fs-micro flex-1 truncate">{r.label}</span>
+                          <div className="w-20 h-2.5 bg-panel-2 rounded-full overflow-hidden shrink-0">
                             <div className="h-full rounded-full" style={{ width: `${r.wr}%`, background: r.wr >= 65 ? '#0ECB81' : r.wr >= 50 ? '#2DD4BF' : '#F6465D' }} />
                           </div>
-                          <span className="text-[10px] font-bold w-7 text-right shrink-0" style={{ color: r.wr >= 65 ? '#0ECB81' : r.wr >= 50 ? '#2DD4BF' : '#F6465D' }}>{r.wr}%</span>
-                          <span className="text-[#3A424E] text-[9px] w-6 text-right shrink-0">{r.total}</span>
+                          <span className="text-fs-caption font-bold w-7 text-right shrink-0" style={{ color: r.wr >= 65 ? '#0ECB81' : r.wr >= 50 ? '#2DD4BF' : '#F6465D' }}>{r.wr}%</span>
+                          <span className="text-dim text-fs-micro w-6 text-right shrink-0">{r.total}</span>
                         </div>
                       ))}
                     </div>
@@ -1561,20 +1561,20 @@ export default function TradesPage() {
                 {/* Best / worst coin */}
                 {(bestCoin || worstCoin) && (
                   <div>
-                    <p className="text-[#3A424E] text-[9px] uppercase font-bold tracking-widest mb-1.5">幣種表現</p>
+                    <p className="text-dim text-fs-micro uppercase font-bold tracking-widest mb-1.5">幣種表現</p>
                     <div className="grid grid-cols-2 gap-2">
                       {bestCoin && (
-                        <div className="bg-[#0A1A10] rounded-lg px-3 py-2">
-                          <p className="text-[#3A424E] text-[8px] mb-0.5">最佳幣種</p>
-                          <p className="text-[#E8ECF1] text-xs font-bold">{bestCoin.symbol.replace('USDT', '')}</p>
-                          <p className="text-[#0ECB81] text-xs">{bestCoin.avg >= 0 ? '+' : ''}{bestCoin.avg}%</p>
+                        <div className="bg-up-bg rounded-lg px-3 py-2">
+                          <p className="text-dim text-fs-nano mb-0.5">最佳幣種</p>
+                          <p className="text-t1 text-xs font-bold">{bestCoin.symbol.replace('USDT', '')}</p>
+                          <p className="text-up text-xs">{bestCoin.avg >= 0 ? '+' : ''}{bestCoin.avg}%</p>
                         </div>
                       )}
                       {worstCoin && worstCoin.symbol !== bestCoin?.symbol && (
-                        <div className="bg-[#1A0A0A] rounded-lg px-3 py-2">
-                          <p className="text-[#3A424E] text-[8px] mb-0.5">最差幣種</p>
-                          <p className="text-[#E8ECF1] text-xs font-bold">{worstCoin.symbol.replace('USDT', '')}</p>
-                          <p className="text-[#F6465D] text-xs">{worstCoin.avg >= 0 ? '+' : ''}{worstCoin.avg}%</p>
+                        <div className="bg-down-bg rounded-lg px-3 py-2">
+                          <p className="text-dim text-fs-nano mb-0.5">最差幣種</p>
+                          <p className="text-t1 text-xs font-bold">{worstCoin.symbol.replace('USDT', '')}</p>
+                          <p className="text-down text-xs">{worstCoin.avg >= 0 ? '+' : ''}{worstCoin.avg}%</p>
                         </div>
                       )}
                     </div>
@@ -1626,23 +1626,23 @@ export default function TradesPage() {
           const color = danger ? '#F6465D' : warn ? '#C99A2E' : '#E8ECF1';
           return (
             <div className={`rounded-md px-3.5 py-2.5 mb-3 border flex items-center justify-between ${
-              danger ? 'border-[#F6465D]/40' : warn ? 'border-[#C99A2E]/40' : 'border-[#1B222B]'
+              danger ? 'border-down/40' : warn ? 'border-amber/40' : 'border-hair'
             }`}>
               <div>
                 <div className="tlabel">規劃總曝險</div>
-                <p className="text-[15px] num mt-0.5" style={{ color }}>
+                <p className="text-fs-lead num mt-0.5" style={{ color }}>
                   {plannedRisk.toFixed(1)}%
                 </p>
               </div>
               <div className="text-right">
-                <p className="text-[#565E6B] text-[10px] num">
+                <p className="text-faint text-fs-caption num">
                   {pending.length} 筆持倉全部止損 = 損失本金 {plannedRisk.toFixed(1)}%
                 </p>
                 {danger
-                  ? <p className="text-[#F6465D] text-[10px]">曝險很高，建議暫停開新倉</p>
+                  ? <p className="text-down text-fs-caption">曝險很高，建議暫停開新倉</p>
                   : warn
-                  ? <p className="text-[#C99A2E] text-[10px]">曝險偏高</p>
-                  : <p className="text-[#3A424E] text-[9px]">依建議倉位計算</p>
+                  ? <p className="text-amber text-fs-caption">曝險偏高</p>
+                  : <p className="text-dim text-fs-micro">依建議倉位計算</p>
                 }
               </div>
             </div>
@@ -1664,16 +1664,16 @@ export default function TradesPage() {
             ['LOSS_LIVE', '浮虧'],
           ] as const).map(([f, label]) => (
             <button key={f} onClick={() => { setFilter(f); if (f !== 'CLOSED') setResultFilter('ALL'); }}
-              className={`text-[11px] px-2.5 py-1 rounded border transition-colors ${
+              className={`text-fs-note px-2.5 py-1 rounded border transition-colors ${
                 filter === f
-                  ? f === 'PROFIT'    ? 'border-[#0ECB81] text-[#0ECB81]'
-                  : f === 'LOSS_LIVE' ? 'border-[#F6465D] text-[#F6465D]'
-                  : f === 'WAITING'   ? 'border-[#C99A2E] text-[#C99A2E]'
-                  : 'bg-[#2DD4BF] border-[#2DD4BF] text-[#0A0D11]'
-                  : f === 'PROFIT'    ? 'border-[#0ECB81]/25 text-[#0ECB81]/70'
-                  : f === 'LOSS_LIVE' ? 'border-[#F6465D]/25 text-[#F6465D]/70'
-                  : f === 'WAITING'   ? 'border-[#3A2F14] text-[#C99A2E]/70'
-                  : 'border-[#1B222B] text-[#565E6B]'
+                  ? f === 'PROFIT'    ? 'border-up text-up'
+                  : f === 'LOSS_LIVE' ? 'border-down text-down'
+                  : f === 'WAITING'   ? 'border-amber text-amber'
+                  : 'bg-accent border-accent text-page'
+                  : f === 'PROFIT'    ? 'border-up/25 text-up/70'
+                  : f === 'LOSS_LIVE' ? 'border-down/25 text-down/70'
+                  : f === 'WAITING'   ? 'border-[#3A2F14] text-amber/70'
+                  : 'border-hair text-faint'
               }`}>
               {f === 'PROFIT'    ? <LiveCountLabel trades={pending} dir="up"   fallback={label} />
                : f === 'LOSS_LIVE' ? <LiveCountLabel trades={pending} dir="down" fallback={label} />
@@ -1692,16 +1692,16 @@ export default function TradesPage() {
               ['CANCELLED', `失效 (${cancelledTrades.length})`],
             ] as const).map(([f, label]) => (
               <button key={f} onClick={() => setResultFilter(f)}
-                className={`text-[11px] px-2.5 py-1 rounded border transition-colors ${
+                className={`text-fs-note px-2.5 py-1 rounded border transition-colors ${
                   resultFilter === f
-                    ? f === 'WIN'       ? 'border-[#0ECB81] text-[#0ECB81]'
-                    : f === 'LOSS'      ? 'border-[#F6465D] text-[#F6465D]'
-                    : f === 'CANCELLED' ? 'border-[#565E6B] text-[#565E6B]'
-                    : 'bg-[#2DD4BF] border-[#2DD4BF] text-[#0A0D11]'
-                    : f === 'WIN'       ? 'border-[#0ECB81]/25 text-[#0ECB81]/70'
-                    : f === 'LOSS'      ? 'border-[#F6465D]/25 text-[#F6465D]/70'
-                    : f === 'CANCELLED' ? 'border-[#565E6B]/25 text-[#565E6B]/70'
-                    : 'border-[#1B222B] text-[#565E6B]'
+                    ? f === 'WIN'       ? 'border-up text-up'
+                    : f === 'LOSS'      ? 'border-down text-down'
+                    : f === 'CANCELLED' ? 'border-faint text-faint'
+                    : 'bg-accent border-accent text-page'
+                    : f === 'WIN'       ? 'border-up/25 text-up/70'
+                    : f === 'LOSS'      ? 'border-down/25 text-down/70'
+                    : f === 'CANCELLED' ? 'border-faint/25 text-faint/70'
+                    : 'border-hair text-faint'
                 }`}>
                 {label}
               </button>
@@ -1714,23 +1714,23 @@ export default function TradesPage() {
           {/* Direction */}
           {(['ALL', 'LONG', 'SHORT'] as const).map(d => (
             <button key={d} onClick={() => setDirFilter(d)}
-              className={`text-[11px] px-2 py-1 rounded border transition-colors ${dirFilter === d
-                ? d === 'LONG'  ? 'border-[#0ECB81]/50 text-[#0ECB81]'
-                : d === 'SHORT' ? 'border-[#F6465D]/50 text-[#F6465D]'
-                :                 'border-[#2DD4BF]/50 text-[#2DD4BF]'
-                : 'border-[#1B222B] text-[#3A424E]'}`}>
+              className={`text-fs-note px-2 py-1 rounded border transition-colors ${dirFilter === d
+                ? d === 'LONG'  ? 'border-up/50 text-up'
+                : d === 'SHORT' ? 'border-down/50 text-down'
+                :                 'border-accent/50 text-accent'
+                : 'border-hair text-dim'}`}>
               {d === 'ALL' ? '多/空' : d === 'LONG' ? 'LONG' : 'SHORT'}
             </button>
           ))}
-          <div className="w-px h-4 bg-[#1B222B]" />
+          <div className="w-px h-4 bg-hair" />
           {/* Date range */}
           {([['all', '全部'], ['week', '本週'], ['month', '本月']] as const).map(([d, label]) => (
             <button key={d} onClick={() => setDateFilter(d)}
-              className={`text-[11px] px-2 py-1 rounded border transition-colors ${dateFilter === d ? 'border-[#2DD4BF]/50 text-[#2DD4BF]' : 'border-[#1B222B] text-[#3A424E]'}`}>
+              className={`text-fs-note px-2 py-1 rounded border transition-colors ${dateFilter === d ? 'border-accent/50 text-accent' : 'border-hair text-dim'}`}>
               {label}
             </button>
           ))}
-          <div className="w-px h-4 bg-[#1B222B]" />
+          <div className="w-px h-4 bg-hair" />
           {/* Sort */}
           <button
             onClick={() => {
@@ -1738,7 +1738,7 @@ export default function TradesPage() {
               else if (sortBy === 'pnl')   { setSortBy('score'); setSortDir('desc'); }
               else { setSortBy('time'); setSortDir('desc'); }
             }}
-            className="text-[11px] px-2 py-1 rounded border border-[#1B222B] text-[#3A424E] num"
+            className="text-fs-note px-2 py-1 rounded border border-hair text-dim num"
           >
             {sortBy === 'time' ? '時間' : sortBy === 'pnl' ? '損益' : '得分'}
             {sortDir === 'desc' ? '↓' : '↑'}
@@ -1746,7 +1746,7 @@ export default function TradesPage() {
           {closed.length > 0 && (
             <button
               onClick={handleClearClosed}
-              className="ml-auto text-[11px] px-2 py-1 rounded border border-[#F6465D]/25 text-[#F6465D]/70 active:opacity-70"
+              className="ml-auto text-fs-note px-2 py-1 rounded border border-down/25 text-down/70 active:opacity-70"
             >
               清除已結束
             </button>
@@ -1786,20 +1786,20 @@ export default function TradesPage() {
         {filtered.length === 0 ? (
           trades.length === 0 ? (
             <div className="flex flex-col items-center justify-center h-48 gap-2 text-center">
-              <p className="text-[#2A323D] text-2xl num">[ ]</p>
-              <p className="text-[#8A94A2] font-medium">還沒有交易紀錄</p>
-              <p className="text-[#565E6B] text-sm">伺服器每 5 分鐘自動分析，達到強訊號時自動建立並即時推播</p>
+              <p className="text-hair-strong text-2xl num">[ ]</p>
+              <p className="text-sub font-medium">還沒有交易紀錄</p>
+              <p className="text-faint text-sm">伺服器每 5 分鐘自動分析，達到強訊號時自動建立並即時推播</p>
             </div>
           ) : (
             <div className="flex flex-col items-center justify-center h-48 gap-2 text-center">
-              <p className="text-[#2A323D] text-2xl num">?</p>
-              <p className="text-[#8A94A2] font-medium">此分類目前沒有紀錄</p>
-              <p className="text-[#565E6B] text-sm num">
+              <p className="text-hair-strong text-2xl num">?</p>
+              <p className="text-sub font-medium">此分類目前沒有紀錄</p>
+              <p className="text-faint text-sm num">
                 目前共 {closed.length} 已結束 · {pending.length} 持倉 · {waiting.length} 掛單
               </p>
               <button
                 onClick={() => { setFilter('ALL'); setResultFilter('ALL'); setDirFilter('ALL'); setDateFilter('all'); }}
-                className="mt-1 text-xs px-4 py-2 rounded border border-[#2DD4BF]/40 text-[#2DD4BF] active:opacity-70"
+                className="mt-1 text-xs px-4 py-2 rounded border border-accent/40 text-accent active:opacity-70"
               >
                 顯示全部紀錄
               </button>
@@ -1832,9 +1832,9 @@ export default function TradesPage() {
 
       {/* Multi-select delete bar */}
       {selectMode && (
-        <div className="bg-[#0C1116] border-t border-[#1B222B] px-3 py-2.5 flex items-center gap-3 shrink-0">
-          <span className="text-[#565E6B] text-sm">
-            已選 <span className="text-[#E8ECF1] num">{selectedIds.size}</span> 筆
+        <div className="bg-navbar border-t border-hair px-3 py-2.5 flex items-center gap-3 shrink-0">
+          <span className="text-faint text-sm">
+            已選 <span className="text-t1 num">{selectedIds.size}</span> 筆
           </span>
           <div className="flex-1" />
           <button
@@ -1842,14 +1842,14 @@ export default function TradesPage() {
               const allIds = new Set(filtered.map(t => t.id));
               setSelectedIds(prev => prev.size === filtered.length ? new Set() : allIds);
             }}
-            className="text-[11px] px-2.5 py-1 rounded border border-[#1B222B] text-[#8A94A2] active:opacity-70"
+            className="text-fs-note px-2.5 py-1 rounded border border-hair text-sub active:opacity-70"
           >
             {selectedIds.size === filtered.length ? '取消全選' : '全選'}
           </button>
           <button
             onClick={handleBulkDelete}
             disabled={selectedIds.size === 0}
-            className="text-[11px] px-3 py-1 rounded border border-[#F6465D]/40 text-[#F6465D] disabled:opacity-40 active:opacity-70"
+            className="text-fs-note px-3 py-1 rounded border border-down/40 text-down disabled:opacity-40 active:opacity-70"
           >
             刪除{selectedIds.size > 0 ? ` (${selectedIds.size})` : ''}
           </button>
@@ -1861,27 +1861,27 @@ export default function TradesPage() {
         const livePxClose = priceOf(closeModal.symbol);
         return (
         <div className="fixed inset-0 bg-black/70 z-50 flex items-end" onClick={e => { if (e.target === e.currentTarget) { setCloseModal(null); setActualEntry(''); } }}>
-          <div className="w-full max-w-xl mx-auto bg-[#0F141A] rounded-t-md p-6 pb-10 border-t border-[#1B222B]">
-            <div className="w-12 h-1 bg-[#1B222B] rounded-full mx-auto mb-5" />
+          <div className="w-full max-w-xl mx-auto bg-panel rounded-t-md p-6 pb-10 border-t border-hair">
+            <div className="w-12 h-1 bg-hair rounded-full mx-auto mb-5" />
             <div className="flex items-center justify-between mb-1">
-              <h2 className="text-[#E8ECF1] text-base font-medium">手動記錄結果</h2>
+              <h2 className="text-t1 text-base font-medium">手動記錄結果</h2>
               {livePxClose > 0 && (
                 <div className="text-right">
-                  <p className="text-[#565E6B] text-[10px]">即時價格</p>
-                  <p className="text-[#E8ECF1] text-sm num">{fmtPrice(livePxClose)}</p>
+                  <p className="text-faint text-fs-caption">即時價格</p>
+                  <p className="text-t1 text-sm num">{fmtPrice(livePxClose)}</p>
                 </div>
               )}
             </div>
-            <p className="text-[#565E6B] text-xs mb-4">記錄後自動解除 LINE 推播鎖定</p>
+            <p className="text-faint text-xs mb-4">記錄後自動解除 LINE 推播鎖定</p>
 
             {/* 真倉警告。這個標題叫「手動記錄」，而它確實只是記錄——但對交易所
                 託管的部位，使用者很容易讀成「平倉」。實測後果：UNIUSDT 41 顆
                 在幣安上還開著，App 卻已標成 WIN_TP2，live-runner 因此停止管理
                 它。所以警告要在按下去之前就看得到，不能只靠 confirm。 */}
             {closeModal.executedOnExchange !== false && (
-              <div className="bg-[#2A1215] border border-[#F6465D]/40 rounded-xl px-3 py-2.5 mb-4">
-                <p className="text-[#F6465D] text-xs font-semibold mb-1">⚠ 這是交易所託管的真倉</p>
-                <p className="text-[#C9A2A6] text-[11px] leading-relaxed">
+              <div className="bg-[#2A1215] border border-down/40 rounded-xl px-3 py-2.5 mb-4">
+                <p className="text-down text-xs font-semibold mb-1">⚠ 這是交易所託管的真倉</p>
+                <p className="text-[#C9A2A6] text-fs-note leading-relaxed">
                   這裡只更新 App 紀錄，<span className="font-semibold">不會平掉幣安上的部位</span>。
                   還沒在幣安平倉就記錄的話，那個部位會失去自動管理（不移動止損、不掛 TP1、
                   不時間止損）。<span className="font-semibold">請先在幣安平倉，再回來記錄。</span>
@@ -1889,11 +1889,11 @@ export default function TradesPage() {
               </div>
             )}
 
-            <p className="text-[#565E6B] text-xs mb-2">選擇結果（自動填入出場價）</p>
+            <p className="text-faint text-xs mb-2">選擇結果（自動填入出場價）</p>
             <div className="grid grid-cols-2 gap-2 mb-4">
               {(['WIN_TP1', 'WIN_TP2', 'LOSS', 'MANUAL_CLOSE'] as TradeResult[]).map(r => (
                 <button key={r} onClick={() => autoFill(r)}
-                  className={`py-2.5 rounded-xl text-sm font-semibold border transition-colors ${exitResult === r ? 'border-transparent' : 'border-[#1B222B] text-[#565E6B]'}`}
+                  className={`py-2.5 rounded-xl text-sm font-semibold border transition-colors ${exitResult === r ? 'border-transparent' : 'border-hair text-faint'}`}
                   style={exitResult === r ? { background: `${RESULT_COLOR[r]}20`, color: RESULT_COLOR[r], borderColor: RESULT_COLOR[r] } : {}}>
                   {RESULT_LABEL[r]}
                 </button>
@@ -1901,10 +1901,10 @@ export default function TradesPage() {
             </div>
 
             {/* Actual entry correction — for limit orders that filled at a different price */}
-            <div className="bg-[#0D1020] border border-[#2DD4BF]/15 rounded-xl px-3 py-2.5 mb-3">
-              <p className="text-[#6B5A20] text-[9px] font-bold uppercase tracking-widest mb-1">實際成交進場價（限價單修正）</p>
-              <p className="text-[#3A424E] text-[10px] mb-2">
-                掛單設定價：<span className="text-[#E8ECF1] font-semibold">${closeModal ? fmtPrice(closeModal.entry) : ''}</span>
+            <div className="bg-[#0D1020] border border-accent/15 rounded-xl px-3 py-2.5 mb-3">
+              <p className="text-[#6B5A20] text-fs-micro font-bold uppercase tracking-widest mb-1">實際成交進場價（限價單修正）</p>
+              <p className="text-dim text-fs-caption mb-2">
+                掛單設定價：<span className="text-t1 font-semibold">${closeModal ? fmtPrice(closeModal.entry) : ''}</span>
                 {' '}— 若實際成交價不同，請填入以下欄位
               </p>
               <input
@@ -1916,12 +1916,12 @@ export default function TradesPage() {
               />
             </div>
 
-            <p className="text-[#565E6B] text-xs mb-1">出場價格</p>
+            <p className="text-faint text-xs mb-1">出場價格</p>
             <input value={exitPrice} onChange={e => setExitPrice(e.target.value)}
               placeholder="輸入出場價" type="number" className="input-field mb-4" />
 
             <div className="flex gap-3">
-              <button onClick={() => setCloseModal(null)} className="flex-1 py-3 rounded-xl bg-[#141A21] text-[#8A94A2] font-semibold border border-[#1B222B]">
+              <button onClick={() => setCloseModal(null)} className="flex-1 py-3 rounded-xl bg-panel-2 text-sub font-semibold border border-hair">
                 取消
               </button>
               <button onClick={handleClose} className="flex-1 py-3 rounded-xl btn-primary font-semibold">
@@ -1960,5 +1960,5 @@ function EquityCurve({ data }: { data: number[] }) {
 }
 
 function Tag({ text }: { text: string }) {
-  return <span className="text-[10px] px-1.5 py-0.5 rounded border border-[#232B35] text-[#8A94A2]">{text}</span>;
+  return <span className="text-fs-caption px-1.5 py-0.5 rounded border border-hair-2 text-sub">{text}</span>;
 }

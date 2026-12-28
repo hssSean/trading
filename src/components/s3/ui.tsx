@@ -38,11 +38,11 @@ export function Card({ children, accent = false, className = '' }: { children: R
 export function CardTitle({ title, right, icon }: { title: string; right?: ReactNode; icon?: ReactNode }) {
   return (
     <div className="flex items-center justify-between gap-2">
-      <p className="flex items-center gap-1.5 text-t1 text-[13px] font-medium leading-5 min-w-0">
+      <p className="flex items-center gap-1.5 text-t1 text-fs-body font-medium leading-5 min-w-0">
         {icon && <span className="text-t3 shrink-0">{icon}</span>}
         <span className="truncate">{title}</span>
       </p>
-      {right && <div className="text-t3 text-[11px] num whitespace-nowrap">{right}</div>}
+      {right && <div className="text-t3 text-fs-note num whitespace-nowrap">{right}</div>}
     </div>
   );
 }
@@ -53,8 +53,8 @@ export function Stats({ items }: { items: [string, string, (number | null | unde
     <div className={`grid gap-2 mt-3 ${items.length === 3 ? 'grid-cols-3' : 'grid-cols-4'}`}>
       {items.map(([k, v, c], i) => (
         <div key={`${k}-${i}`} className="min-w-0">
-          <p className="text-t3 text-[10.5px] leading-4">{k}</p>
-          <p className={`text-[15px] leading-6 num break-words ${c === undefined ? 'text-t1' : color(c)}`}>{v}</p>
+          <p className="text-t3 text-fs-caption-lg leading-4">{k}</p>
+          <p className={`text-fs-lead leading-6 num break-words ${c === undefined ? 'text-t1' : color(c)}`}>{v}</p>
         </div>
       ))}
     </div>
@@ -65,10 +65,10 @@ export function Row({ left, sub, right, rc, onClick, tag }: { left: ReactNode; s
   return (
     <div onClick={onClick} className={`flex items-center justify-between gap-2 bg-c0 rounded-xl px-3 py-2.5 ${onClick ? 'active:bg-c2 cursor-pointer' : ''}`}>
       <div className="min-w-0">
-        <p className="flex items-center gap-1.5 text-[12px] text-t1 leading-5">{tag}{left}</p>
-        <p className="text-[10.5px] text-t3 truncate num">{sub}</p>
+        <p className="flex items-center gap-1.5 text-fs-label text-t1 leading-5">{tag}{left}</p>
+        <p className="text-fs-caption-lg text-t3 truncate num">{sub}</p>
       </div>
-      <p className={`text-[12px] whitespace-nowrap pl-2 num ${rc === undefined ? 'text-accent' : color(rc)}`}>{right}</p>
+      <p className={`text-fs-label whitespace-nowrap pl-2 num ${rc === undefined ? 'text-accent' : color(rc)}`}>{right}</p>
     </div>
   );
 }
@@ -77,7 +77,7 @@ export function Row({ left, sub, right, rc, onClick, tag }: { left: ReactNode; s
 export function Side({ side }: { side: 1 | -1 | number | null | undefined }) {
   const short = side === -1;
   return (
-    <span className={`shrink-0 text-[10px] leading-4 px-1 rounded border num ${short ? 'text-down border-down/40 bg-down/10' : 'text-up border-up/40 bg-up/10'}`}>
+    <span className={`shrink-0 text-fs-caption leading-4 px-1 rounded border num ${short ? 'text-down border-down/40 bg-down/10' : 'text-up border-up/40 bg-up/10'}`}>
       {short ? '空' : '多'}
     </span>
   );
@@ -109,7 +109,7 @@ export function Meter({ label, value, limit, fmt }: { label: string; value: numb
   const bar = r >= 1 ? 'bg-down' : r >= 0.7 ? 'bg-warn' : 'bg-accent/60';
   return (
     <div>
-      <div className="flex justify-between text-[10.5px] num">
+      <div className="flex justify-between text-fs-caption-lg num">
         <span className="text-t3">{label}</span>
         <span className="text-t2">{fmt(value)} / {fmt(limit)}</span>
       </div>
@@ -123,13 +123,13 @@ export function Meter({ label, value, limit, fmt }: { label: string; value: numb
 export const Empty = ({ text }: { text: string }) => (
   <div className="flex flex-col items-center gap-1.5 py-5 px-2">
     <Inbox size={20} strokeWidth={1.5} className="text-t3" />
-    <p className="text-t3 text-[11.5px] text-center leading-5">{text}</p>
+    <p className="text-t3 text-fs-note-lg text-center leading-5">{text}</p>
   </div>
 );
 
 export const ErrorBox = ({ text }: { text: string }) => (
   <div className="bg-down/[0.06] border border-down/30 rounded-2xl p-3.5">
-    <p className="text-down text-[12px] leading-5">{text}</p>
+    <p className="text-down text-fs-label leading-5">{text}</p>
   </div>
 );
 
@@ -153,15 +153,15 @@ export function Loading({ cards = 3 }: { cards?: number }) {
 export function PageHeader({ title, sub, back, right }: { title: string; sub?: ReactNode; back?: string; right?: ReactNode }) {
   const router = useRouter();
   return (
-    <div className="sticky top-0 z-30 px-4 pt-14 pb-3 safe-top border-b border-c-line bg-[#0A0D11]/90 backdrop-blur-md">
+    <div className="sticky top-0 z-30 px-4 pt-14 pb-3 safe-top border-b border-c-line bg-page/90 backdrop-blur-md">
       <div className="flex items-center justify-between gap-2">
         <div className="min-w-0">
-          <h1 className="text-t1 text-[17px] font-semibold tracking-wide">{title}</h1>
-          {sub && <div className="text-t2 text-[11.5px] mt-0.5 leading-4">{sub}</div>}
+          <h1 className="text-t1 text-fs-h3 font-semibold tracking-wide">{title}</h1>
+          {sub && <div className="text-t2 text-fs-note-lg mt-0.5 leading-4">{sub}</div>}
         </div>
         {right}
         {back && (
-          <button onClick={() => router.push(back)} className="text-t2 text-[12px] px-3 py-1.5 border border-c-line rounded-full active:bg-c2 shrink-0">
+          <button onClick={() => router.push(back)} className="text-t2 text-fs-label px-3 py-1.5 border border-c-line rounded-full active:bg-c2 shrink-0">
             返回
           </button>
         )}
@@ -176,7 +176,7 @@ export function Seg<T extends string>({ value, options, onChange }: { value: T; 
     <div className="flex gap-1.5 overflow-x-auto pb-0.5 -mx-0.5 px-0.5">
       {options.map(([k, label]) => (
         <button key={k} onClick={() => onChange(k)}
-          className={`text-[12px] px-3 py-1.5 rounded-full border whitespace-nowrap transition-colors ${value === k ? 'border-accent/50 text-accent bg-accent/10' : 'border-c-line text-t2 active:bg-c2'}`}>
+          className={`text-fs-label px-3 py-1.5 rounded-full border whitespace-nowrap transition-colors ${value === k ? 'border-accent/50 text-accent bg-accent/10' : 'border-c-line text-t2 active:bg-c2'}`}>
           {label}
         </button>
       ))}

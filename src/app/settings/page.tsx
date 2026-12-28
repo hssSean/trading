@@ -343,7 +343,7 @@ export default function SettingsPage() {
   return (
     <div className="flex flex-col h-full">
       <div className="px-4 pt-14 pb-3 safe-top border-b border-white/[0.06]">
-        <h1 className="text-text-p text-[15px] font-medium tracking-[0.05em]">設定</h1>
+        <h1 className="text-text-p text-fs-lead font-medium tracking-[0.05em]">設定</h1>
         <p className="text-text-m text-xs mt-0.5">策略狀態、推播、帳號</p>
       </div>
 
@@ -375,14 +375,14 @@ export default function SettingsPage() {
           )}
 
           {pushStatus === 'unsupported' && (
-            <div className="border border-[#C99A2E]/30 rounded-[10px] px-4 py-3">
-              <p className="text-[#C99A2E] text-sm">此瀏覽器不支援推播</p>
+            <div className="border border-amber/30 rounded-ctl px-4 py-3">
+              <p className="text-amber text-sm">此瀏覽器不支援推播</p>
               <p className="text-text-m text-xs mt-1">請使用 iOS 16.4+ Safari（已加入主畫面）或 Android Chrome</p>
             </div>
           )}
 
           {pushStatus === 'ios-hint' && (
-            <div className="border border-accent/30 rounded-[10px] px-4 py-3 space-y-2">
+            <div className="border border-accent/30 rounded-ctl px-4 py-3 space-y-2">
               <p className="text-accent text-sm">iOS 需先加入主畫面</p>
               <p className="text-text-s text-xs leading-5">
                 iOS 16.4+ 才支援 Web Push，且必須以 Standalone App 模式開啟：
@@ -397,7 +397,7 @@ export default function SettingsPage() {
           )}
 
           {pushStatus === 'denied' && (
-            <div className="border border-down/30 rounded-[10px] px-4 py-3">
+            <div className="border border-down/30 rounded-ctl px-4 py-3">
               <p className="text-down text-sm">推播權限已被封鎖</p>
               <p className="text-text-m text-xs mt-1">請到瀏覽器設定 → 網站設定 → 通知 → 允許此網站</p>
             </div>
@@ -405,7 +405,7 @@ export default function SettingsPage() {
 
           {(pushStatus === 'disabled' || pushStatus === 'loading') && (
             <div className="space-y-3">
-              <div className="bg-card-2 rounded-[10px] px-4 py-3">
+              <div className="bg-card-2 rounded-ctl px-4 py-3">
                 <p className="text-text-p text-sm">狀態：<span className="text-text-m">未啟用</span></p>
                 <p className="text-text-m text-xs mt-1">啟用後，信號、成交、止盈/止損通知將直接推送到此裝置</p>
               </div>
@@ -426,7 +426,7 @@ export default function SettingsPage() {
 
           {pushStatus === 'enabled' && (
             <div className="space-y-3">
-              <div className="border border-up/30 rounded-[10px] px-4 py-3">
+              <div className="border border-up/30 rounded-ctl px-4 py-3">
                 <p className="text-up text-sm">推播已啟用</p>
                 <p className="text-text-m text-xs mt-1 break-all">
                   {pushSub?.endpoint.slice(0, 60)}…
@@ -443,7 +443,7 @@ export default function SettingsPage() {
                   : '發送測試推播'}
               </button>
               {pushTestError && (
-                <p className="text-down text-xs border border-down/30 rounded-[10px] px-3 py-2 break-all">{pushTestError}</p>
+                <p className="text-down text-xs border border-down/30 rounded-ctl px-3 py-2 break-all">{pushTestError}</p>
               )}
               <button
                 onClick={disablePush}
@@ -490,14 +490,14 @@ export default function SettingsPage() {
                 placeholder="WEBHOOK_SECRET"
               />
             </div>
-            <button onClick={saveWebhookSecret} className="btn-primary px-4 py-2.5 rounded-[10px] text-sm shrink-0">存</button>
+            <button onClick={saveWebhookSecret} className="btn-primary px-4 py-2.5 rounded-ctl text-sm shrink-0">存</button>
           </div>
 
           <p className="text-text-m text-xs mb-2 leading-5">
             Vercel 每小時自動觸發。若需更高頻率，可將下方 URL 加到{' '}
             <span className="text-accent">cron-job.org</span>（免費）：
           </p>
-          <div className="bg-card-2 rounded-[10px] p-3 mb-2">
+          <div className="bg-card-2 rounded-ctl p-3 mb-2">
             <p className="text-text-s text-xs font-mono break-all leading-5 num">{monitorUrl || '請先部署到 Vercel'}</p>
           </div>
           {appUrl && (
@@ -521,13 +521,13 @@ export default function SettingsPage() {
           </button>
 
           {diagResult && diagResult.skipped && (
-            <div className="bg-card-2 rounded-[10px] p-3 text-xs space-y-1 border border-[#C99A2E]/30">
-              <p className="text-[#C99A2E] num">未執行——伺服器排程正在跑（每分鐘一次）</p>
+            <div className="bg-card-2 rounded-ctl p-3 text-xs space-y-1 border border-amber/30">
+              <p className="text-amber num">未執行——伺服器排程正在跑（每分鐘一次）</p>
               <p className="text-text-m">{diagResult.skipped}，等它跑完再按一次，或直接等下一輪結果自然出現</p>
             </div>
           )}
           {diagResult && !diagResult.skipped && (
-            <div className="bg-card-2 rounded-[10px] p-3 text-xs space-y-2">
+            <div className="bg-card-2 rounded-ctl p-3 text-xs space-y-2">
               <p className="text-accent num">{diagResult.ok ? `分析完成（已掃描 ${diagResult.results?.length ?? 0} 檔）` : '分析失敗'}</p>
               <p className="text-text-s">
                 已通知：{diagResult.notified?.join(', ') || '無'}
@@ -539,13 +539,13 @@ export default function SettingsPage() {
               {/* 停機/熔斷時「已通知：無」是必然的，跟「沒有好訊號」是兩回事。
                   回撤停機還是唯一需要人工確認才會恢復的關卡，所以按鈕就放這裡。 */}
               {diagResult.circuitBreaker && (
-                <p className="text-down/90 border border-down/30 rounded-[10px] px-3 py-2">
+                <p className="text-down/90 border border-down/30 rounded-ctl px-3 py-2">
                   當日熔斷中：{diagResult.circuitBreaker}
                   <span className="block text-text-m mt-1">熔斷是每日自動重置的，不需要手動解除。</span>
                 </p>
               )}
               {diagResult.drawdownHalt && (
-                <div className="border border-down/30 rounded-[10px] px-3 py-2 space-y-2">
+                <div className="border border-down/30 rounded-ctl px-3 py-2 space-y-2">
                   <p className="text-down/90">回撤停機中：{diagResult.drawdownHalt}</p>
                   <p className="text-text-m">
                     這道關卡不會自己解除——它的用意是「策略可能失效，停下來讓人工檢查」。
@@ -554,33 +554,33 @@ export default function SettingsPage() {
                   <button
                     onClick={ackDrawdown}
                     disabled={ackBusy}
-                    className="w-full py-2 rounded-full border border-[#C99A2E]/40 text-[#C99A2E] text-xs"
+                    className="w-full py-2 rounded-full border border-amber/40 text-amber text-xs"
                   >
                     {ackBusy ? '確認中…' : '我已檢查過策略，解除回撤停機'}
                   </button>
                 </div>
               )}
               {ackMsg && (
-                <p className={`whitespace-pre-line rounded-[10px] px-3 py-2 border ${
+                <p className={`whitespace-pre-line rounded-ctl px-3 py-2 border ${
                   ackMsg.includes('失敗') ? 'border-down/30 text-down' : 'border-up/30 text-up'
                 }`}>{ackMsg}</p>
               )}
               {diagResult.results?.map((r) => (
-                <div key={r.symbol} className={`rounded-[10px] px-3 py-2 border ${
+                <div key={r.symbol} className={`rounded-ctl px-3 py-2 border ${
                   diagResult.notified?.includes(r.symbol) ? 'border-up/30' :
-                  r.locked                                ? 'border-[#C99A2E]/30' :
+                  r.locked                                ? 'border-amber/30' :
                   'border-white/[0.06]'
                 }`}>
                   <div className="flex items-center justify-between">
                     <span className="text-text-p num">{r.symbol.replace('USDT', '')}</span>
-                    <span className={diagResult.notified?.includes(r.symbol) ? 'text-up' : r.locked ? 'text-[#C99A2E]' : 'text-text-m'}>
+                    <span className={diagResult.notified?.includes(r.symbol) ? 'text-up' : r.locked ? 'text-amber' : 'text-text-m'}>
                       {diagResult.notified?.includes(r.symbol) ? '已通知' : r.locked ? '持倉鎖定' : '—'}
                     </span>
                   </div>
                   {r.topSignal && (
                     <p className="text-text-s mt-1">
                       {r.topSignal.direction === 'LONG' ? 'LONG' : 'SHORT'} ·{' '}
-                      <span className={`num ${r.topScore >= 16 ? 'text-up' : 'text-[#C99A2E]'}`}>{r.topScore}分</span>
+                      <span className={`num ${r.topScore >= 16 ? 'text-up' : 'text-amber'}`}>{r.topScore}分</span>
                       {r.agreeTFs !== undefined && (
                         <span className={r.confluenceMet ? ' text-up' : ''}>
                           {' '}· {r.agreeTFs}/2 TF 同向{r.confluenceMet ? '（達標）' : '（未達）'}
@@ -589,14 +589,14 @@ export default function SettingsPage() {
                     </p>
                   )}
                   {!r.topSignal && <p className="text-text-m mt-1">無信號（得分 {r.topScore}）</p>}
-                  {r.note && <p className="text-[#C99A2E]/80 mt-1">{r.note}</p>}
+                  {r.note && <p className="text-amber/80 mt-1">{r.note}</p>}
                   {r.error && <p className="text-down mt-1">錯誤：{r.error}</p>}
                 </div>
               ))}
             </div>
           )}
 
-          <div className="mt-3 border border-accent/20 rounded-[10px] px-4 py-3">
+          <div className="mt-3 border border-accent/20 rounded-ctl px-4 py-3">
             <p className="text-accent text-xs mb-1">Vercel 環境變數</p>
             <p className="text-text-s text-xs font-mono leading-6 num">
               WEBHOOK_SECRET={secret || 'abc123'}<br />
@@ -610,7 +610,7 @@ export default function SettingsPage() {
               <span className="text-up">NEXT_PUBLIC_VAPID_PUBLIC_KEY=（見部署說明）</span><br />
               <span className="text-up">VAPID_PRIVATE_KEY=（見部署說明）</span>
             </p>
-            <p className="text-text-m text-[10px] mt-2">藍色為 Supabase 必填；綠色為 Web Push 必填</p>
+            <p className="text-text-m text-fs-caption mt-2">藍色為 Supabase 必填；綠色為 Web Push 必填</p>
           </div>
         </Section>
 
@@ -631,7 +631,7 @@ export default function SettingsPage() {
               }}
               onBlur={() => setAcctInput(null)} // snap display back to committed value
               placeholder="1000"
-              className="w-full bg-card-2 border border-white/[0.06] rounded-[10px] px-3 py-2.5 text-[13px] text-text-p outline-none focus:border-accent focus:ring-1 focus:ring-accent/40 transition-colors flex-1"
+              className="w-full bg-card-2 border border-white/[0.06] rounded-ctl px-3 py-2.5 text-fs-body text-text-p outline-none focus:border-accent focus:ring-1 focus:ring-accent/40 transition-colors flex-1"
             />
             <span className="text-text-m text-sm shrink-0">USDT</span>
           </div>
@@ -648,12 +648,12 @@ export default function SettingsPage() {
             ))}
           </div>
           {(settings.riskPctPerTrade ?? 1) >= 5 ? (
-            <p className="text-[#F6465D]/90 text-xs mt-1.5">
+            <p className="text-down/90 text-xs mt-1.5">
               極高風險：連續 3 筆虧損就吃掉 {(3 * (settings.riskPctPerTrade ?? 1)).toFixed(0)}% 本金，
               小帳戶用來滿足交易所最低下單額時務必嚴守停損
             </p>
           ) : (settings.riskPctPerTrade ?? 1) >= 2 && (
-            <p className="text-[#C99A2E]/80 text-xs mt-1.5">
+            <p className="text-amber/80 text-xs mt-1.5">
               高風險模式：連續虧損時資金回撤會很快，小資金滾倉建議搭配嚴格停損紀律
             </p>
           )}
@@ -664,7 +664,7 @@ export default function SettingsPage() {
 
         {/* Cancel-push mute */}
         <Section title="推薦單失效通知">
-          <p className="text-[#565E6B] text-xs mb-3 leading-5">
+          <p className="text-faint text-xs mb-3 leading-5">
             每張達標訊號都會自動記一張紙上單；沒回測到進場價時系統會自動失效。
             關閉後這類「未進場」通知不再推播，但漏斗統計與方向 bias 判斷照常運作，不受影響。
           </p>
@@ -691,7 +691,7 @@ export default function SettingsPage() {
               <button
                 key={value}
                 onClick={() => updateSettings({ minSignalStrength: value })}
-                className={`w-full text-left px-4 py-3 rounded-[10px] border transition-all ${
+                className={`w-full text-left px-4 py-3 rounded-ctl border transition-all ${
                   settings.minSignalStrength === value
                     ? 'border-accent text-accent'
                     : 'border-white/[0.06] bg-card-2 text-text-s'
@@ -706,7 +706,7 @@ export default function SettingsPage() {
 
         {/* Analysis interval */}
         <Section title="本地信號分析間隔">
-          <p className="text-[#565E6B] text-xs mb-3 leading-5">
+          <p className="text-faint text-xs mb-3 leading-5">
             客戶端每隔多久重新分析一次信號（價格更新仍每 30 秒一次）。伺服器每小時獨立掃描與推播，不受此設定影響。
           </p>
           <div className="flex gap-2">
@@ -747,7 +747,7 @@ export default function SettingsPage() {
           ) : (
             <div className="space-y-2">
               {coins.map((coin) => (
-                <div key={coin.symbol} className="flex items-center justify-between bg-white/[0.04] rounded-[10px] px-4 py-3">
+                <div key={coin.symbol} className="flex items-center justify-between bg-white/[0.04] rounded-ctl px-4 py-3">
                   <div>
                     <p className="text-text-p text-sm num">{coin.displayName}</p>
                     <p className="text-text-m text-xs mt-0.5">{coin.timeframes.join(' · ')}{coin.signals.length > 0 && ` · ${coin.signals.length} 個信號`}</p>
@@ -779,7 +779,7 @@ export default function SettingsPage() {
 
         {/* Build version — a PWA tab can sit open on a stale bundle for days;
             this makes it obvious whether you're actually looking at the latest deploy. */}
-        <p className="text-text-m text-[10px] text-center num pb-2">
+        <p className="text-text-m text-fs-caption text-center num pb-2">
           build {process.env.NEXT_PUBLIC_BUILD_SHA ? process.env.NEXT_PUBLIC_BUILD_SHA.slice(0, 7) : 'dev'}
         </p>
 

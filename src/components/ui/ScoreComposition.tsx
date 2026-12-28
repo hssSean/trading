@@ -32,23 +32,23 @@ export function ScoreComposition({ score, breakdown }: ScoreCompositionProps) {
   return (
     <div>
       <div className="flex items-baseline justify-between mb-2.5">
-        <span className="text-text-s text-[11px]">評分組成</span>
-        <span className="text-text-p text-[13px] num">
+        <span className="text-text-s text-fs-note">評分組成</span>
+        <span className="text-text-p text-fs-body num">
           {score}
-          <span className="text-text-s text-[11px] ml-1">
+          <span className="text-text-s text-fs-note ml-1">
             = 基礎40 +{earned}{penalties < 0 ? ` ${penalties}` : ''}
           </span>
         </span>
       </div>
 
-      <div className="grid grid-cols-[34px_1fr_36px] gap-x-2 gap-y-1.5 items-center text-[10px] num">
+      <div className="grid grid-cols-[34px_1fr_36px] gap-x-2 gap-y-1.5 items-center text-fs-caption num">
         {rows.map(r => {
           // 掛零的組標紅：那是這張單最明顯的弱點，值得一眼看到。
           const zero = r.value === 0;
           return (
             <div key={r.key} className="contents">
               <span className={zero ? 'text-down' : 'text-text-m'}>{r.label}</span>
-              <div className="h-[5px] rounded-full bg-[#161C24] relative">
+              <div className="h-[5px] rounded-full bg-c2 relative">
                 {r.value > 0 && (
                   <div
                     className="absolute left-0 top-0 h-full rounded-full bg-accent"

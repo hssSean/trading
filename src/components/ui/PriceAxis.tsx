@@ -62,7 +62,7 @@ export function PriceAxis({
       {!isClosed && current != null && (
         <div className="relative h-[34px]">
           <div
-            className="absolute -translate-x-1/2 whitespace-nowrap text-[11px] num px-1.5 py-0.5 rounded"
+            className="absolute -translate-x-1/2 whitespace-nowrap text-fs-note num px-1.5 py-0.5 rounded"
             style={{ left: `${markerPct}%`, color: markerColor, backgroundColor: 'rgba(255,255,255,0.06)' }}
           >
             {formatPrice(current)}
@@ -74,7 +74,7 @@ export function PriceAxis({
         </div>
       )}
 
-      <div className="relative h-2 rounded-full overflow-hidden bg-[#161C24]">
+      <div className="relative h-2 rounded-full overflow-hidden bg-c2">
         <div
           className="absolute left-0 top-0 h-full"
           style={{
@@ -109,7 +109,7 @@ export function PriceAxis({
         )}
       </div>
 
-      <div className="relative h-[30px] mt-1.5 text-[10px] num">
+      <div className="relative h-[30px] mt-1.5 text-fs-caption num">
         <div className="absolute left-0 top-0 text-down">
           {distToStopLabel ?? '止損'}
           <br /><span className="text-text-s">{formatPrice(stopLoss)}</span>
@@ -147,7 +147,7 @@ export function PriceAxis({
       </div>
 
       {isClosed && exitPrice != null && (
-        <div className="mt-0.5 text-[10px] num" style={{ color: markerColor }}>
+        <div className="mt-0.5 text-fs-caption num" style={{ color: markerColor }}>
           出場 {formatPrice(exitPrice)}
         </div>
       )}

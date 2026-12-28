@@ -43,7 +43,7 @@ export default function HomePage() {
   const hasPos = (data?.positions.length ?? 0) > 0;
 
   return (
-    <div className="min-h-screen bg-[#0A0D11] text-[#E8ECF1]">
+    <div className="min-h-screen bg-page text-t1">
       <PageHeader title="策略總覽" sub="每個策略的狀態、系統健康與 S3 testnet 真倉" />
       <div className="px-4 py-3 space-y-2.5 pb-24">
         {status.loading && !status.data && <Loading />}
@@ -61,8 +61,8 @@ export default function HomePage() {
 
         <button onClick={() => setShowS3(v => !v)}
           className="w-full flex items-center justify-between text-left px-1 pt-3 pb-1">
-          <span className="text-[#8A94A2] text-[11px]">S3 testnet 真倉（EC2）{s3Retired ? '・策略已淘汰，EC2 停用前仍依規則進場' : ''}</span>
-          <span className="text-[#565E6B] text-[10px]">{showS3 || hasPos ? '收起' : '展開'}</span>
+          <span className="text-sub text-fs-note">S3 testnet 真倉（EC2）{s3Retired ? '・策略已淘汰，EC2 停用前仍依規則進場' : ''}</span>
+          <span className="text-faint text-fs-caption">{showS3 || hasPos ? '收起' : '展開'}</span>
         </button>
         {(showS3 || hasPos) && (
           <>
@@ -73,7 +73,7 @@ export default function HomePage() {
                 <StatusStrip heartbeatAt={data.heartbeatAt} meta={data.meta} now={now} />
                 <TodayCard today={today} now={now} btcExt={data.snapshot?.btcExt?.[String(today.X - 86_400_000)] ?? null} />
                 <LiveAccountCard meta={data.meta} />
-                <p className="text-[#565E6B] text-[10px] px-1 pt-2">持倉（{data.positions.length}）</p>
+                <p className="text-faint text-fs-caption px-1 pt-2">持倉（{data.positions.length}）</p>
                 {data.positions.length === 0 ? (
                   <Card><Empty text={'目前沒有持倉。'} /></Card>
                 ) : (

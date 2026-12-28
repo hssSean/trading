@@ -49,11 +49,11 @@ function OfficeInner() {
   const loading = !demo && ov.loading && sig.loading && led.loading;
 
   return (
-    <div className="min-h-screen bg-[#0A0D11] text-[#E8ECF1]" onPointerMove={onPointer} onPointerDown={onPointer}>
+    <div className="min-h-screen bg-page text-t1" onPointerMove={onPointer} onPointerDown={onPointer}>
       <PageHeader title="辦公室" sub={demo ? '假資料預覽（?demo=1）' : '每個座位是一個正在跑的模組・60 秒更新'} />
       <div className="px-3 py-3 space-y-3 pb-20">
         {errors.length > 0 && <ErrorBox text={errors.join('；')} />}
-        {loading && <p className="text-[#565E6B] text-xs text-center py-2">載入中…</p>}
+        {loading && <p className="text-faint text-xs text-center py-2">載入中…</p>}
         <div className="rounded-xl p-3 border-2 border-[#4a301d]"
           style={{ background: 'repeating-linear-gradient(90deg,#5a3b26 0 22px,#4f3421 22px 24px), #5a3b26' }}>
           <div className="flex justify-center mb-3">
@@ -68,16 +68,16 @@ function OfficeInner() {
 
       {open && (
         <div className="fixed inset-0 z-[60] bg-black/60 flex items-end justify-center" onClick={() => setOpen(null)}>
-          <div className="w-full max-w-xl bg-[#0D0D16] border-t-2 border-[#a5744a] rounded-t-xl p-4 pb-8" onClick={e => e.stopPropagation()}>
-            <p className="font-mono text-sm text-[#f0dcc0]">{open.label}<span className="text-[#565E6B] text-xs ml-2">{open.role}</span></p>
-            <p className="text-xs mt-1 text-[#8A94A2]">{open.bubble}</p>
+          <div className="w-full max-w-xl bg-sheet border-t-2 border-office-edge rounded-t-xl p-4 pb-8" onClick={e => e.stopPropagation()}>
+            <p className="font-mono text-sm text-office-fg">{open.label}<span className="text-faint text-xs ml-2">{open.role}</span></p>
+            <p className="text-xs mt-1 text-sub">{open.bubble}</p>
             <dl className="mt-3 space-y-1 text-xs">
               {open.details.map(d => (
-                <div key={d.k} className="flex justify-between gap-3"><dt className="text-[#565E6B]">{d.k}</dt><dd className="text-right num">{d.v}</dd></div>
+                <div key={d.k} className="flex justify-between gap-3"><dt className="text-faint">{d.k}</dt><dd className="text-right num">{d.v}</dd></div>
               ))}
-              {open.details.length === 0 && <p className="text-[#565E6B]">沒有更多資料</p>}
+              {open.details.length === 0 && <p className="text-faint">沒有更多資料</p>}
             </dl>
-            <Link href={open.href} className="block mt-4 text-center text-xs py-2 rounded-lg border border-[#1B222B] text-[#7fb2ff]">到原頁面看 →</Link>
+            <Link href={open.href} className="block mt-4 text-center text-xs py-2 rounded-lg border border-hair text-link">到原頁面看 →</Link>
           </div>
         </div>
       )}

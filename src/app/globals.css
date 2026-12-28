@@ -2,25 +2,7 @@
 @tailwind components;
 @tailwind utilities;
 
-:root {
-  color-scheme: dark;   /* 捲軸、表單控制項跟著深色 */
-  /* Surfaces (deep → elevated) — terminal: darker base, tighter contrast */
-  --bg: #0A0D11;
-  --surface: #0F141A;
-  --surface-2: #141A21;
-  --hair: #1B222B;
-  --hair-strong: #2A323D;
-  --hair-faint: #141A21;
-  /* Text scale */
-  --t1: #EAEDF2;
-  --t2: #97A2B0;
-  --t3: #6B7482;   /* 2026-12-13：原 #59616E 在深色底太淡 */
-  /* Single accent (mint) — functional only, never for P&L */
-  --accent: #2DD4BF;
-  /* P&L / direction semantics */
-  --up: #0ECB81;
-  --down: #F6465D;
-}
+/* 設計變數（顏色、字級、圓角）在 src/styles/tokens.css，由 tokens.json 產生；亮色模式的位置也在那裡。 */
 
 * {
   box-sizing: border-box;
@@ -60,36 +42,36 @@ html, body {
 @layer utilities {
   /* Terminal panel — flat, sharp, hairline. */
   .card {
-    @apply bg-[#10151B] border border-[#1E252E] rounded-2xl p-3.5;
+    @apply bg-c1 border border-c-line rounded-2xl p-3.5;
   }
   .card-hover {
-    @apply card active:bg-[#141A21] transition-colors cursor-pointer;
+    @apply card active:bg-panel-2 transition-colors cursor-pointer;
   }
   /* Direction tags — sharp, outline, no glow tint */
   .badge-long {
-    @apply text-[#0ECB81] border border-[#0ECB81]/35 px-1.5 py-0.5 rounded text-[11px] font-medium;
+    @apply text-up border border-up/35 px-1.5 py-0.5 rounded text-fs-note font-medium;
   }
   .badge-short {
-    @apply text-[#F6465D] border border-[#F6465D]/35 px-1.5 py-0.5 rounded text-[11px] font-medium;
+    @apply text-down border border-down/35 px-1.5 py-0.5 rounded text-fs-note font-medium;
   }
   .badge-tf {
-    @apply text-[#565E6B] text-[11px];
+    @apply text-faint text-fs-note;
   }
   .btn-primary {
-    @apply bg-[#2DD4BF] text-[#08110F] font-medium rounded px-4 py-2 active:opacity-80 transition-opacity;
+    @apply bg-accent text-on-accent font-medium rounded px-4 py-2 active:opacity-80 transition-opacity;
   }
   .chip {
-    @apply bg-[#0F141A] border border-[#1B222B] rounded px-3 py-1.5 text-sm text-[#97A2B0] cursor-pointer;
+    @apply bg-panel border border-hair rounded px-3 py-1.5 text-sm text-text-s cursor-pointer;
   }
   .chip-active {
-    @apply border-[#2DD4BF] text-[#2DD4BF] font-medium;
+    @apply border-accent text-accent font-medium;
   }
   .input-field {
-    @apply w-full bg-[#0F141A] text-[#E8ECF1] rounded px-4 py-3 text-sm border border-[#1B222B] focus:border-[#2DD4BF] outline-none placeholder:text-[#565E6B] transition-colors;
+    @apply w-full bg-panel text-t1 rounded px-4 py-3 text-sm border border-hair focus:border-accent outline-none placeholder:text-faint transition-colors;
   }
   /* Terminal uppercase micro-label */
   .tlabel {
-    @apply text-[#565E6B] text-[10px] tracking-[0.08em];
+    @apply text-faint text-fs-caption tracking-[0.08em];
   }
   /* Card mount-in animation — Coinbase-calm redesign micro-interaction */
   .card-enter {

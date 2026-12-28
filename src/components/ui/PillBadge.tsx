@@ -7,7 +7,7 @@ interface PillBadgeProps {
 export function PillBadge({ label, color, pulse = false }: PillBadgeProps) {
   return (
     <span
-      className="inline-flex items-center gap-1.5 text-[11px] px-2.5 py-1 rounded-full whitespace-nowrap"
+      className="inline-flex items-center gap-1.5 text-fs-note px-2.5 py-1 rounded-full whitespace-nowrap"
       style={{ background: `${color}24`, color }}
     >
       {pulse && (

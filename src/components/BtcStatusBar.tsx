@@ -43,7 +43,7 @@ export function BtcStatusBar() {
   const blocked = !!scan.circuitBreaker || !!scan.drawdownHalt || !!scan.eventFilter;
 
   return (
-    <div className="flex items-center gap-2 px-3 py-1.5 bg-[#0C1116] border-b border-white/[0.06] text-[11px]">
+    <div className="flex items-center gap-2 px-3 py-1.5 bg-navbar border-b border-white/[0.06] text-fs-note">
       <span style={{ color: info.color }}>●</span>
       <span className="font-medium" style={{ color: info.color }}>{info.label}</span>
       <span className="text-text-m">|</span>

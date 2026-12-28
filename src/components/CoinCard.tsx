@@ -34,10 +34,10 @@ export function CoinCard({ coin }: { coin: WatchedCoin }) {
       {/* Symbol + timeframe */}
       <div className="w-[96px] shrink-0">
         <div className="flex items-center gap-1.5">
-          <span className="text-text-p text-[13px] num">{coin.baseAsset}</span>
+          <span className="text-text-p text-fs-body num">{coin.baseAsset}</span>
           {activeTrade && <span className="w-1.5 h-1.5 rounded-full bg-accent shrink-0" />}
         </div>
-        <div className="text-text-m text-[10px] mt-0.5 truncate">{coin.timeframes.join(' · ')}</div>
+        <div className="text-text-m text-fs-caption mt-0.5 truncate">{coin.timeframes.join(' · ')}</div>
       </div>
 
       {/* Price + 24h change */}
@@ -46,8 +46,8 @@ export function CoinCard({ coin }: { coin: WatchedCoin }) {
           <div className="w-16 h-3.5 bg-white/[0.04] rounded animate-pulse ml-auto" />
         ) : (
           <>
-            <div className="text-text-p text-[13px] num">{fmtPrice(tick.price)}</div>
-            <div className={`text-[11px] num ${isUp ? 'text-up' : 'text-down'}`}>
+            <div className="text-text-p text-fs-body num">{fmtPrice(tick.price)}</div>
+            <div className={`text-fs-note num ${isUp ? 'text-up' : 'text-down'}`}>
               {isUp ? '+' : ''}{tick.changePct24h.toFixed(2)}%
             </div>
           </>
@@ -58,21 +58,21 @@ export function CoinCard({ coin }: { coin: WatchedCoin }) {
       <div className="w-[76px] text-right shrink-0">
         {activeTrade && livePnl !== null ? (
           <>
-            <div className={`text-[12px] num ${livePnl >= 0 ? 'text-up' : 'text-down'}`}>
+            <div className={`text-fs-label num ${livePnl >= 0 ? 'text-up' : 'text-down'}`}>
               {livePnl >= 0 ? '+' : ''}{livePnl.toFixed(2)}%
             </div>
-            <div className="text-text-m text-[10px]">持倉</div>
+            <div className="text-text-m text-fs-caption">持倉</div>
           </>
         ) : latest ? (
           <div className="flex items-center justify-end gap-1.5">
-            <span className={latest.direction === 'LONG' ? 'text-up text-[11px]' : 'text-down text-[11px]'}>
+            <span className={latest.direction === 'LONG' ? 'text-up text-fs-note' : 'text-down text-fs-note'}>
               {latest.direction === 'LONG' ? '做多' : '做空'}
             </span>
-            <span className="text-accent text-[12px] num">{latest.score}</span>
+            <span className="text-accent text-fs-label num">{latest.score}</span>
             {unread > 0 && <span className="w-1.5 h-1.5 rounded-full bg-accent" />}
           </div>
         ) : (
-          <span className="text-text-m text-[12px]">—</span>
+          <span className="text-text-m text-fs-label">—</span>
         )}
       </div>
     </Link>

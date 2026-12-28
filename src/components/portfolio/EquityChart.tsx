@@ -22,7 +22,7 @@ export function EquityChart({ points, initial }: { points: CurvePoint[]; initial
     return { d, x, y, t0, t1, tspan, lo, hi };
   }, [points, initial]);
 
-  if (!g) return <p className="text-t3 text-[12px] text-center py-10">這個區間還沒有已平倉的單，沒有曲線可畫。</p>;
+  if (!g) return <p className="text-t3 text-fs-label text-center py-10">這個區間還沒有已平倉的單，沒有曲線可畫。</p>;
 
   const last = points[points.length - 1];
   const up = last.equity >= points[0].equity;
@@ -42,10 +42,10 @@ export function EquityChart({ points, initial }: { points: CurvePoint[]; initial
       <div className="h-9 flex items-baseline justify-between num">
         {hp ? (
           <>
-            <span className="text-t1 text-[18px]">{hp.equity.toFixed(2)}U</span>
-            <span className="text-t2 text-[11.5px]">{fmt(hp.t)}　較起始 <span className={hp.equity >= initial ? 'text-up' : 'text-down'}>{signed(hp.equity - initial, 2, 'U')}</span></span>
+            <span className="text-t1 text-fs-h2">{hp.equity.toFixed(2)}U</span>
+            <span className="text-t2 text-fs-note-lg">{fmt(hp.t)}　較起始 <span className={hp.equity >= initial ? 'text-up' : 'text-down'}>{signed(hp.equity - initial, 2, 'U')}</span></span>
           </>
-        ) : <span className="text-t3 text-[11.5px]">按住曲線左右滑，看某一刻的總資金</span>}
+        ) : <span className="text-t3 text-fs-note-lg">按住曲線左右滑，看某一刻的總資金</span>}
       </div>
       <svg ref={ref} viewBox={`0 0 ${W} ${H}`} className="w-full h-auto touch-none select-none" role="img"
         aria-label={`資金曲線，最新 ${last.equity.toFixed(2)}U`}
@@ -60,7 +60,7 @@ export function EquityChart({ points, initial }: { points: CurvePoint[]; initial
           <circle cx={g.x(hp.t)} cy={g.y(hp.equity)} r="4" fill={stroke} stroke="#0A0D11" strokeWidth="1.5" />
         </>)}
       </svg>
-      <div className="flex justify-between text-t3 text-[10.5px] num mt-1">
+      <div className="flex justify-between text-t3 text-fs-caption-lg num mt-1">
         <span>{fmt(g.t0)}</span><span>虛線 = 起始 {initial.toFixed(0)}U</span><span>{fmt(g.t1)}</span>
       </div>
     </div>

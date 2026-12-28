@@ -72,7 +72,7 @@ export function SignalCard({ signal, onClick, compact }: Props) {
       {/* Header */}
       <div className="flex items-center gap-2.5 mb-3">
         <div
-          className="w-8 h-8 shrink-0 rounded-full flex items-center justify-center text-[12px] font-medium"
+          className="w-8 h-8 shrink-0 rounded-full flex items-center justify-center text-fs-label font-medium"
           style={{
             background: `${isLong ? '#1D9E75' : '#E24B4A'}24`,
             color: isLong ? '#5DCAA5' : '#F09595',
@@ -82,12 +82,12 @@ export function SignalCard({ signal, onClick, compact }: Props) {
         </div>
         <div className="min-w-0 flex-1">
           <div className="flex items-center gap-1.5 flex-wrap">
-            <span className="text-[14px] font-medium text-text-p">
+            <span className="text-fs-body-lg font-medium text-text-p">
               {signal.symbol.replace('USDT', '')}/USDT
             </span>
             {!signal.isRead && <span className="w-1.5 h-1.5 rounded-full bg-accent animate-pulse" />}
           </div>
-          <div className="text-[11px] text-text-s flex items-center gap-1.5 flex-wrap mt-0.5">
+          <div className="text-fs-note text-text-s flex items-center gap-1.5 flex-wrap mt-0.5">
             <span>{signal.timeframe} · {isLong ? '做多' : '做空'}</span>
             {isIntraday && <PillBadge label="日內" color="#2DD4BF" />}
             {isLimit    && <PillBadge label="限價" color="#8A94A2" />}
@@ -96,7 +96,7 @@ export function SignalCard({ signal, onClick, compact }: Props) {
         </div>
         <span className="flex items-baseline gap-1 shrink-0">
           <span className="tlabel">評分</span>
-          <span className="text-accent text-[14px] num">{signal.score}</span>
+          <span className="text-accent text-fs-body-lg num">{signal.score}</span>
         </span>
       </div>
 
@@ -109,7 +109,7 @@ export function SignalCard({ signal, onClick, compact }: Props) {
       </div>
 
       {/* RR / TP1% / SL% */}
-      <div className="text-[11px] text-text-s num mb-3">
+      <div className="text-fs-note text-text-s num mb-3">
         <span>RR 1:{signal.riskReward}</span>
         {tp1Pct != null && <span className="text-up"> · TP1 +{tp1Pct.toFixed(1)}%</span>}
         <span className="text-down"> · SL −{slPct.toFixed(1)}%</span>
@@ -125,12 +125,12 @@ export function SignalCard({ signal, onClick, compact }: Props) {
             <StatChip icon={<ShieldAlert className="w-4 h-4" />} label="止損虧損" value={`${plan.riskUSDT}U`} />
           </div>
           {plan.belowMinNotional && (
-            <p className="text-[#E6AF5A] text-[10px] mt-1.5">低於交易所最低下單額 5U</p>
+            <p className="text-amber-2 text-fs-caption mt-1.5">低於交易所最低下單額 5U</p>
           )}
           {/* 名目撞到上限被縮小過。不講的話「止損虧損」那格會比設定的風險%小，
               看起來像算錯了——實際上是止損太近，照押會吃掉整個帳戶的保證金。 */}
           {plan.notionalCapped && !plan.belowMinNotional && (
-            <p className="text-[#E6AF5A] text-[10px] mt-1.5">
+            <p className="text-amber-2 text-fs-caption mt-1.5">
               止損距離僅 {slPct.toFixed(2)}%，倉位已縮至上限（本金約帳戶 20%），實際風險低於 {+effRisk.toFixed(2)}%
             </p>
           )}
@@ -141,7 +141,7 @@ export function SignalCard({ signal, onClick, compact }: Props) {
       {!compact && signal.reasons.length > 0 && (
         <div className="mb-3 border-t border-white/[0.06] pt-2.5 space-y-0.5">
           {signal.reasons.slice(0, 5).map((r, i) => (
-            <p key={i} className="text-text-s text-[11px] leading-relaxed">› {r}</p>
+            <p key={i} className="text-text-s text-fs-note leading-relaxed">› {r}</p>
           ))}
         </div>
       )}
@@ -149,16 +149,16 @@ export function SignalCard({ signal, onClick, compact }: Props) {
       {/* Time + sync */}
       {!compact && (
         <div className="flex items-center justify-between pt-2 border-t border-white/[0.06]">
-          <span className="text-text-m text-[10px]">{timeAgo}</span>
+          <span className="text-text-m text-fs-caption">{timeAgo}</span>
           <button
             onClick={handleSync}
             disabled={hasTrade || justAdded || syncing}
-            className={`flex items-center gap-1 text-[11px] font-medium px-3.5 py-1.5 rounded-full transition-colors ${
+            className={`flex items-center gap-1 text-fs-note font-medium px-3.5 py-1.5 rounded-full transition-colors ${
               flash
                 ? 'border border-up/45 text-up'
                 : justAdded || hasTrade
                 ? 'border border-white/[0.08] text-text-m cursor-not-allowed'
-                : 'bg-accent text-[#0A0D11] active:opacity-80'
+                : 'bg-accent text-page active:opacity-80'
             }`}
           >
             {flash && <Check className="w-3 h-3" strokeWidth={3} />}
@@ -174,7 +174,7 @@ function Row({ label, value, colorClass }: { label: string; value: number; color
   return (
     <div className="flex items-baseline justify-between border-b border-dotted border-white/[0.08] pb-1">
       <span className="tlabel">{label}</span>
-      <span className={`text-[13px] num ${colorClass}`}>{fmtPrice(value)}</span>
+      <span className={`text-fs-body num ${colorClass}`}>{fmtPrice(value)}</span>
     </div>
   );
 }

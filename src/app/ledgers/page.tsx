@@ -25,13 +25,13 @@ function LedgerCard({ a, review }: { a: LedgerAcct; review?: StatusResp['review'
     <Card className={a.retired ? 'opacity-70' : ''}>
       <CardTitle title={s.name} right={<>持倉 {s.open}・風險 {s.riskOpenPct.toFixed(0)}%</>} />
       {rv && !a.retired && (
-        <p className="mt-1.5 flex items-center gap-1.5 text-[11px] leading-4">
+        <p className="mt-1.5 flex items-center gap-1.5 text-fs-note leading-4">
           <span className={`shrink-0 px-1.5 rounded-full border ${rv.tier === 'small' || rv.tier === 'scale' ? 'text-up border-up/40 bg-up/10' : 'text-t2 border-c-line'}`}>{rv.label}</span>
           {rv.weaker && <span className="text-warn">有獲利但比回測弱（照跑、不停）</span>}
         </p>
       )}
-      {a.retired && <p className="text-t2 text-[11px] mt-1 leading-4">⛔ 已淘汰（停開新倉，既有部位照規則出場，紀錄保留）：{a.retired}</p>}
-      {s.halted && <p className="text-down text-[11px] mt-1">⛔ 已停用：{s.halted}</p>}
+      {a.retired && <p className="text-t2 text-fs-note mt-1 leading-4">⛔ 已淘汰（停開新倉，既有部位照規則出場，紀錄保留）：{a.retired}</p>}
+      {s.halted && <p className="text-down text-fs-note mt-1">⛔ 已停用：{s.halted}</p>}
       <Stats items={[
         ['權益', `${s.equity.toFixed(1)}U`, s.equity - s.initial],
         ['報酬', fmtPct(s.retPct), s.retPct],
@@ -41,17 +41,17 @@ function LedgerCard({ a, review }: { a: LedgerAcct; review?: StatusResp['review'
       {curve.length >= 2 && (
         <div className="mt-2.5">
           <Sparkline values={curve} />
-          <p className="text-t3 text-[10.5px] mt-0.5">最近 {curve.length - 1} 筆累計 {fmtR(curve[curve.length - 1], 1)}</p>
+          <p className="text-t3 text-fs-caption-lg mt-0.5">最近 {curve.length - 1} 筆累計 {fmtR(curve[curve.length - 1], 1)}</p>
         </div>
       )}
-      <p className="text-t3 text-[10.5px] mt-1.5 num">回撤 {s.ddPct.toFixed(1)}%（最大 {s.maxDdPct.toFixed(1)}%）・連虧 {s.lossStreak}・合計 {fmtR(s.sumR, 1)}</p>
+      <p className="text-t3 text-fs-caption-lg mt-1.5 num">回撤 {s.ddPct.toFixed(1)}%（最大 {s.maxDdPct.toFixed(1)}%）・連虧 {s.lossStreak}・合計 {fmtR(s.sumR, 1)}</p>
       {blocked.length > 0 && (
-        <p className="text-t3 text-[11px] mt-1 leading-4">擋掉：{blocked.map(([k, n]) => `${k}×${n}`).join('、')}</p>
+        <p className="text-t3 text-fs-note mt-1 leading-4">擋掉：{blocked.map(([k, n]) => `${k}×${n}`).join('、')}</p>
       )}
       <div className="flex mt-2 border-t border-c-line">
         {([['trades', `持倉與紀錄（${a.open.length + a.recent.length}）`], ['bench', '回測基準']] as const).map(([k, label]) => (
           <button key={k} onClick={() => setTab(t => (t === k ? 'none' : k))}
-            className={`flex-1 text-[11.5px] py-2 ${tab === k ? 'text-accent' : 'text-t2'}`}>{label}</button>
+            className={`flex-1 text-fs-note-lg py-2 ${tab === k ? 'text-accent' : 'text-t2'}`}>{label}</button>
         ))}
       </div>
       {tab === 'trades' && (
@@ -68,11 +68,11 @@ function LedgerCard({ a, review }: { a: LedgerAcct; review?: StatusResp['review'
         </div>
       )}
       {tab === 'bench' && (
-        <div className="mt-1.5 grid grid-cols-2 gap-x-3 gap-y-1 text-[10px] num">
+        <div className="mt-1.5 grid grid-cols-2 gap-x-3 gap-y-1 text-fs-caption num">
           {([['每月筆數', b.perMonth], ['整筆勝率', b.winRate], ['每筆', b.perTradeR], ['最大回撤', b.maxDd], ['最長連虧', b.maxLossStreak], ['100U 一年後', b.oneYear]] as const).map(([k, v]) => (
             <p key={k} className="flex justify-between"><span className="text-t3">{k}</span><span className="text-t2">{v}</span></p>
           ))}
-          <p className="col-span-2 text-t3 text-[10.5px] leading-4 mt-1">左邊 2020–22、右邊 2023 年後；一年後是中位數（最差 10%）。</p>
+          <p className="col-span-2 text-t3 text-fs-caption-lg leading-4 mt-1">左邊 2020–22、右邊 2023 年後；一年後是中位數（最差 10%）。</p>
         </div>
       )}
     </Card>
@@ -84,21 +84,21 @@ function CtrendCard({ c, retired }: { c: CtrendSummary | null; retired?: string 
   return (
     <Card>
       <CardTitle title="CTREND 週帳本" right={c?.openWeek ? <>持倉週 {c.openWeek.slice(5)}</> : '前向驗證'} />
-      {retired && <p className="text-t2 text-[11px] mt-1 leading-4">⛔ 已淘汰（等 EC2 停 ctrend.timer）：{retired}</p>}
+      {retired && <p className="text-t2 text-fs-note mt-1 leading-4">⛔ 已淘汰（等 EC2 停 ctrend.timer）：{retired}</p>}
       {!c ? (
-        <p className="text-t3 text-[11.5px] mt-2 leading-4">還沒跑過。EC2 安裝後每週一 09:30（台灣）記一筆：docs/EC2-ctrend.md</p>
+        <p className="text-t3 text-fs-note-lg mt-2 leading-4">還沒跑過。EC2 安裝後每週一 09:30（台灣）記一筆：docs/EC2-ctrend.md</p>
       ) : (
         <>
-          {c.stale && !retired && <p className="text-down text-[11px] mt-1">⚠ 超過 8 天沒更新（EC2 的 ctrend.timer 可能停了）</p>}
+          {c.stale && !retired && <p className="text-down text-fs-note mt-1">⚠ 超過 8 天沒更新（EC2 的 ctrend.timer 可能停了）</p>}
           <Stats items={[
             ['週數', `${c.weeks}`],
             ['累積', fmtPct(c.cumNet * 100), c.cumNet],
             ['平均／週', fmtPct(c.meanNet * 100, 2), c.meanNet],
             ['t', c.tNet == null ? '—' : c.tNet.toFixed(2)],
           ]} />
-          <p className="text-t3 text-[10.5px] mt-1 num">最後更新 {fmtT(c.lastRun)}・多 {c.topLong.map(coin).join(' ') || '—'}・空 {c.topShort.map(coin).join(' ') || '—'}</p>
+          <p className="text-t3 text-fs-caption-lg mt-1 num">最後更新 {fmtT(c.lastRun)}・多 {c.topLong.map(coin).join(' ') || '—'}・空 {c.topShort.map(coin).join(' ') || '—'}</p>
           <div className="flex mt-2 border-t border-c-line">
-            <button onClick={() => setOpen(o => !o)} className={`flex-1 text-[11.5px] py-2 ${open ? 'text-accent' : 'text-t2'}`}>最近 {c.recent.length} 週</button>
+            <button onClick={() => setOpen(o => !o)} className={`flex-1 text-fs-note-lg py-2 ${open ? 'text-accent' : 'text-t2'}`}>最近 {c.recent.length} 週</button>
           </div>
           {open && (
             <div className="mt-1 space-y-1">
@@ -111,7 +111,7 @@ function CtrendCard({ c, retired }: { c: CtrendSummary | null; retired?: string 
           )}
         </>
       )}
-      <p className="text-t3 text-[10.5px] mt-1.5 leading-4">
+      <p className="text-t3 text-fs-caption-lg mt-1.5 leading-4">
         論文 CTREND（28 個技術指標的橫截面趨勢分數）多最高 1/5、空最低 1/5，每週一換倉；扣手續費與資金費。只記帳不下單。
         前 26 週不看結果；滿 52 週平均 &gt; 0 且 t &gt; 1.5 才考慮下一步，≤ 0 結案。
       </p>
@@ -125,15 +125,15 @@ function ResearchLine({ i }: { i: ResearchItem }) {
   return (
     <div className="py-2.5 border-t border-c-line first:border-t-0">
       <div className="flex items-center gap-2">
-        <p className={`flex-1 min-w-0 text-[12.5px] truncate ${i.group === 'rejected' ? 'text-t2' : 'text-t1'}`}>{i.name}</p>
-        <span className={`shrink-0 text-[11px] leading-5 px-2 rounded-full border ${tone}`}>{i.stageLabel}</span>
+        <p className={`flex-1 min-w-0 text-fs-label-lg truncate ${i.group === 'rejected' ? 'text-t2' : 'text-t1'}`}>{i.name}</p>
+        <span className={`shrink-0 text-fs-note leading-5 px-2 rounded-full border ${tone}`}>{i.stageLabel}</span>
       </div>
       {i.progress && (
         <div className="mt-1.5 h-1.5 rounded-full bg-c2 overflow-hidden">
           <div className="h-full rounded-full bg-accent/70" style={{ width: `${Math.min(100, (i.progress.have / Math.max(1, i.progress.need)) * 100)}%` }} />
         </div>
       )}
-      <p className="text-[11px] text-t2 leading-4 mt-1">{i.detail}</p>
+      <p className="text-fs-note text-t2 leading-4 mt-1">{i.detail}</p>
     </div>
   );
 }
@@ -145,13 +145,13 @@ function ResearchCard({ data }: { data: LedgersResp }) {
   return (
     <Card>
       <CardTitle title="研究端登記測試" icon={<FlaskConical size={14} />} right={data.pipeline ? <>試驗數 N={data.pipeline.nTrials}</> : undefined} />
-      <p className="text-t3 text-[11px] leading-4 mt-1">每個新策略都先登記、照固定門檻驗證；通過的自動上紙上、出現在這裡。上面的帳本也每週照同一套規則檢查。</p>
+      <p className="text-t3 text-fs-note leading-4 mt-1">每個新策略都先登記、照固定門檻驗證；通過的自動上紙上、出現在這裡。上面的帳本也每週照同一套規則檢查。</p>
       <div className="mt-2">
         {qualified.length === 0 ? <Empty text="目前沒有通過驗證的新策略；通過後會自動出現在這裡。" /> : qualified.map(i => <ResearchLine key={i.id} i={i} />)}
       </div>
       {rejected.length > 0 && (
         <>
-          <button onClick={() => setShowRejected(v => !v)} className="w-full text-[11.5px] text-t2 py-2 mt-1 border-t border-c-line">
+          <button onClick={() => setShowRejected(v => !v)} className="w-full text-fs-note-lg text-t2 py-2 mt-1 border-t border-c-line">
             {showRejected ? '收起' : `沒通過驗證的候選 ${rejected.length} 個（看原因）`}
           </button>
           {showRejected && rejected.map(i => <ResearchLine key={i.id} i={i} />)}
@@ -164,7 +164,7 @@ function ResearchCard({ data }: { data: LedgersResp }) {
 export default function LedgersPage() {
   const { data, error, loading } = useS3Api<LedgersResp>('/api/s3/ledgers');
   return (
-    <div className="min-h-screen bg-[#0A0D11] text-[#E8ECF1]">
+    <div className="min-h-screen bg-page text-t1">
       <PageHeader title="模擬帳本" sub={data
         ? <>起點 S3 {fmtT(data.trackStart.s3)}／S1 {fmtT(data.trackStart.s1)}・最近記帳 S3 {fmtD(data.lastRun.s3)}／S1 {fmtT(data.lastRun.s1)}</>
         : '不下單・起始各 100 USDT・S3 每天 09:05、S1 每 12 小時記帳'} />
@@ -175,7 +175,7 @@ export default function LedgersPage() {
         {data && <CtrendCard c={data.ctrend ?? null} retired={data.ctrendRetired} />}
         {data && <ResearchCard data={data} />}
         {data && (
-          <p className="text-t3 text-[11px] leading-4 px-1 pt-2">
+          <p className="text-t3 text-fs-note leading-4 px-1 pt-2">
             R ＝ 以止損距離為 1 單位的報酬，已扣手續費與資金費率。權益只算已平倉的單。
             每個帳本每週由研究端檢查（pipeline/review.py，分級門檻）：先排除程式錯誤；回測扣成本後為正就繼續紙上，
             前向滿 10 個進場日且明顯比回測差（低於回測分布 5 百分位）才會先試調整方案，全部沒過才停用（紀錄保留、可還原）。

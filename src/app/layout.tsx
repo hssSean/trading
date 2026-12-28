@@ -1,4 +1,5 @@
 import type { Metadata, Viewport } from 'next';
+import '@/styles/tokens.css';
 import './globals.css';
 import { BottomNav } from '@/components/BottomNav';
 import { StoreHydration } from '@/components/StoreHydration';
@@ -34,7 +35,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <meta name="apple-touch-fullscreen" content="yes" />
         <link rel="apple-touch-icon" href="/icon-192.png" />
       </head>
-      <body className="bg-[#0A0D11] min-h-dvh" suppressHydrationWarning>
+      <body className="bg-page min-h-dvh" suppressHydrationWarning>
         <div className="max-w-xl mx-auto flex flex-col min-h-dvh">
           {/* 掛在 StoreHydration 外面：舊版偵測跟登入/資料載入無關，就算
               store 還在同步或同步失敗也該能提示更新。 */}

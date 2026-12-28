@@ -167,7 +167,7 @@ export function CandlestickChart({
           { color: '#3B82F6', label: 'OB▲',  dot: true },
           { color: '#F6465D', label: 'OB▼',  dot: true },
         ].map(({ color, label, dot }) => (
-          <span key={label} className="flex items-center gap-1 text-[9px] text-text-m">
+          <span key={label} className="flex items-center gap-1 text-fs-micro text-text-m">
             {dot
               ? <span className="w-1.5 h-1.5 rounded-full" style={{ background: color }} />
               : <span className="w-4 h-px"                 style={{ background: color }} />

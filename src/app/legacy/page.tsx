@@ -293,8 +293,8 @@ export default function HomePage() {
     <div className="flex flex-col h-full">
       <div className="flex items-center px-3 pt-14 pb-2.5 safe-top border-b border-white/[0.06]">
         <div>
-          <h1 className="text-text-p text-[15px] font-medium tracking-[0.05em]">幣種監控 <span className="text-text-m text-[11px] font-normal">（舊策略）</span></h1>
-          <p className="text-text-m text-[10px] mt-0.5 num">
+          <h1 className="text-text-p text-fs-lead font-medium tracking-[0.05em]">幣種監控 <span className="text-text-m text-fs-note font-normal">（舊策略）</span></h1>
+          <p className="text-text-m text-fs-caption mt-0.5 num">
             {coins.length} 監控 · {coins.filter((c) => c.signals.length > 0).length} 訊號
           </p>
         </div>
@@ -303,7 +303,7 @@ export default function HomePage() {
           <button
             onClick={() => loadTopCoins(false)}
             disabled={autoLoading || refreshing}
-            className="text-text-s text-[11px] px-2.5 py-1 rounded-full border border-white/[0.08] disabled:opacity-40 active:bg-white/[0.04]"
+            className="text-text-s text-fs-note px-2.5 py-1 rounded-full border border-white/[0.08] disabled:opacity-40 active:bg-white/[0.04]"
           >
             {autoLoading ? (
               <span className="flex items-center gap-1">
@@ -315,7 +315,7 @@ export default function HomePage() {
           <button
             onClick={analyzeAll}
             disabled={refreshing || autoLoading}
-            className="text-accent text-[11px] px-2.5 py-1 rounded-full border border-accent/40 disabled:opacity-40 active:bg-white/[0.04]"
+            className="text-accent text-fs-note px-2.5 py-1 rounded-full border border-accent/40 disabled:opacity-40 active:bg-white/[0.04]"
           >
             {refreshing ? (
               <span className="flex items-center gap-1">
@@ -324,7 +324,7 @@ export default function HomePage() {
               </span>
             ) : '掃描'}
           </button>
-          <button onClick={() => setShowAdd(true)} className="bg-accent text-[#0A0D11] text-[11px] font-medium px-2.5 py-1 rounded-full active:opacity-80">
+          <button onClick={() => setShowAdd(true)} className="bg-accent text-page text-fs-note font-medium px-2.5 py-1 rounded-full active:opacity-80">
             +
           </button>
         </div>
@@ -353,7 +353,7 @@ export default function HomePage() {
             }`}
           >
             <div className="flex items-center gap-2 min-w-0">
-              <span className={`text-[10px] shrink-0 ${alert.result === 'LOSS' ? 'text-down' : 'text-up'}`}>●</span>
+              <span className={`text-fs-caption shrink-0 ${alert.result === 'LOSS' ? 'text-down' : 'text-up'}`}>●</span>
               <p className={`text-xs truncate ${alert.result === 'LOSS' ? 'text-down' : 'text-up'}`}>
                 {alert.symbol.replace('USDT', '/USDT')} 自動平倉 ·{' '}
                 {alert.result === 'WIN_TP2' ? 'TP2 達標' : alert.result === 'WIN_TP1' ? 'TP1 達標' : '止損出場'}{' '}
@@ -383,7 +383,7 @@ export default function HomePage() {
 
         {unread > 0 && (
           <div className="mt-2 px-3 py-2 bg-card-2 border border-accent/30 rounded-md flex items-center gap-2">
-            <span className="text-accent text-[10px]">●</span>
+            <span className="text-accent text-fs-caption">●</span>
             <p className="text-accent text-xs"><span className="num">{unread}</span> 個未讀交易信號</p>
           </div>
         )}
@@ -449,7 +449,7 @@ export default function HomePage() {
               <button onClick={() => handleAdd()} disabled={!input.trim() || adding} className="flex-1 py-3 rounded-xl btn-primary disabled:opacity-50">
                 {adding ? (
                   <span className="flex items-center justify-center gap-2">
-                    <span className="w-4 h-4 border-2 border-[#0A0D11] border-t-transparent rounded-full animate-spin" />
+                    <span className="w-4 h-4 border-2 border-page border-t-transparent rounded-full animate-spin" />
                     驗證中
                   </span>
                 ) : '新增'}

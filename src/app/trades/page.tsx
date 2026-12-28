@@ -14,9 +14,9 @@ const slipBp = (p: LivePos) => (p.refPx ? (p.entry / p.refPx - 1) * 1e4 : null);
 function Events({ p }: { p: LivePos }) {
   if (!p.events?.length) return null;
   return (
-    <div className="mt-1.5 space-y-0.5 text-[10px] num border-t border-[#1B222B] pt-1.5">
+    <div className="mt-1.5 space-y-0.5 text-fs-caption num border-t border-hair pt-1.5">
       {p.events.map((e, i) => (
-        <p key={i} className="text-[#8A94A2]">{fmtT(e.t)}　{EVENT_LABEL[e.kind] ?? e.kind}{e.px != null ? ` ${fmtPx(e.px)}` : ''}{e.qty != null ? ` × ${e.qty}` : ''}{e.note ? `（${e.note}）` : ''}</p>
+        <p key={i} className="text-sub">{fmtT(e.t)}　{EVENT_LABEL[e.kind] ?? e.kind}{e.px != null ? ` ${fmtPx(e.px)}` : ''}{e.qty != null ? ` × ${e.qty}` : ''}{e.note ? `（${e.note}）` : ''}</p>
       ))}
     </div>
   );
@@ -28,28 +28,28 @@ function TradeItem({ p }: { p: LiveClosed | (LivePos & { exitAt?: undefined }) }
   const d = p as LiveClosed;
   const slip = slipBp(p);
   return (
-    <div className="bg-[#0A0D11] rounded-lg px-2.5 py-2 num" onClick={() => setOpen(v => !v)}>
+    <div className="bg-page rounded-lg px-2.5 py-2 num" onClick={() => setOpen(v => !v)}>
       <div className="flex items-center justify-between gap-2">
-        <p className="text-[11px] text-[#E8ECF1]">
-          {coin(p.symbol)}<span className="text-[#565E6B]">・{fmtD(p.entryAt)}{done ? `→${fmtD(d.exitAt)}` : '・持倉中'}{p.partial ? '・已平 1/3' : ''}</span>
+        <p className="text-fs-note text-t1">
+          {coin(p.symbol)}<span className="text-faint">・{fmtD(p.entryAt)}{done ? `→${fmtD(d.exitAt)}` : '・持倉中'}{p.partial ? '・已平 1/3' : ''}</span>
         </p>
-        <p className={`text-[11px] ${done ? color(d.R) : 'text-accent'}`}>{done ? fmtR(d.R) : '持倉'}</p>
+        <p className={`text-fs-note ${done ? color(d.R) : 'text-accent'}`}>{done ? fmtR(d.R) : '持倉'}</p>
       </div>
-      <p className="text-[10px] text-[#565E6B] mt-0.5">
+      <p className="text-fs-caption text-faint mt-0.5">
         進 {fmtPx(p.entry)}{done ? ` 出 ${fmtPx(d.exitAvg)}` : ''}・止損 {fmtPx(p.stop0)}・數量 {p.qty0}
         {slip != null ? `・滑價 ${slip >= 0 ? '+' : ''}${slip.toFixed(1)}bp` : ''}
       </p>
       {done && (
-        <p className="text-[10px] text-[#565E6B]">
+        <p className="text-fs-caption text-faint">
           淨損益 <span className={color(d.netPnl)}>{fmtU(d.netPnl)}</span>・手續費 {d.fee.toFixed(2)}U・資金費 {fmtU(d.fundingFee)}
         </p>
       )}
-      <div className="text-[10px] mt-0.5 space-y-0.5">
+      <div className="text-fs-caption mt-0.5 space-y-0.5">
         {LEG_KEYS.filter(k => legsOf(p)[k]).map(k => {
           const r = done ? legOf(d, k) : null;
           return (
             <p key={k} className="flex justify-between">
-              <span className="text-[#8A94A2]">{LEGS[k].name} {legsOf(p)[k]!.qty0}{k === 'B' && (p.addQty ?? 0) > 0 ? `＋加碼 ${p.addQty}${p.addFilled ? '（已成交）' : done ? '（未觸發）' : '（待觸發）'}` : ''}</span>
+              <span className="text-sub">{LEGS[k].name} {legsOf(p)[k]!.qty0}{k === 'B' && (p.addQty ?? 0) > 0 ? `＋加碼 ${p.addQty}${p.addFilled ? '（已成交）' : done ? '（未觸發）' : '（待觸發）'}` : ''}</span>
               {r && <span className={color(r.net)}>{fmtU(r.net)}・{fmtR(r.R)}</span>}
             </p>
           );
@@ -92,10 +92,10 @@ export default function TradesPage() {
   const { data, error, loading } = useS3Api<TradesResp>('/api/s3/trades');
 
   return (
-    <div className="min-h-screen bg-[#0A0D11] text-[#E8ECF1]">
+    <div className="min-h-screen bg-page text-t1">
       <PageHeader title="交易紀錄" sub="S3-A＋S3-B testnet 真倉・點一筆看事件"
         right={data && data.open.length + data.done.length > 0 ? (
-          <button onClick={() => exportCsv([...data.open, ...data.done])} className="text-accent text-[11px] px-2.5 py-1 border border-accent/30 rounded shrink-0">匯出 CSV</button>
+          <button onClick={() => exportCsv([...data.open, ...data.done])} className="text-accent text-fs-note px-2.5 py-1 border border-accent/30 rounded shrink-0">匯出 CSV</button>
         ) : undefined} />
       <div className="px-4 py-3 space-y-2.5 pb-24">
         {loading && !data && <Loading />}
@@ -109,7 +109,7 @@ export default function TradesPage() {
               ['已結束', `${s.trades}（勝 ${s.wins}）`],
               ['每筆淨', fmtR(s.avgR), s.avgR],
             ]} />
-            <p className="text-[#3A424E] text-[9px] mt-1 num">
+            <p className="text-dim text-fs-micro mt-1 num">
               回撤 {s.ddPct == null ? '—' : `${s.ddPct.toFixed(1)}%`}・連虧 {s.lossStreak}・回測基準 {s.leg === 'A' ? '每筆 +0.70R、勝率 60%' : '每筆 +2.31R、勝率 41%'}
             </p>
           </Card>

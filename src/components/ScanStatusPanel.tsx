@@ -120,7 +120,7 @@ function FunnelReasonRow({ r }: { r: FunnelStats['reasons'][number] }) {
   const sh = r.shadow;
   const decided = sh ? sh.win + sh.loss + sh.other : 0;
   return (
-    <div className="text-[10px] leading-4 mb-0.5">
+    <div className="text-fs-caption leading-4 mb-0.5">
       <div className="flex items-center gap-2">
         <span className="text-text-m w-24 shrink-0 truncate">{REJECT_LABEL[r.key] ?? r.key}</span>
         <div className="flex-1 h-1 bg-white/[0.06] overflow-hidden">
@@ -134,7 +134,7 @@ function FunnelReasonRow({ r }: { r: FunnelStats['reasons'][number] }) {
             └ 模擬被擋訊號：賺{sh.win} 虧{sh.loss}{sh.other > 0 ? ` 其他${sh.other}` : ''} · 淨 {sh.netR >= 0 ? '+' : ''}{sh.netR}R（容量關卡，非品質判斷，數字僅供參考）
           </p>
         ) : (
-          <p className={`pl-2 num ${sh.netR <= 0 ? 'text-up/70' : 'text-[#C99A2E]/90'}`}>
+          <p className={`pl-2 num ${sh.netR <= 0 ? 'text-up/70' : 'text-amber/90'}`}>
             └ 模擬被擋訊號：賺{sh.win} 虧{sh.loss}{sh.other > 0 ? ` 其他${sh.other}` : ''} · 淨 {sh.netR >= 0 ? '+' : ''}{sh.netR}R {sh.netR <= 0 ? '（這關擋得對）' : '（擋掉了賺錢單）'}
           </p>
         )
@@ -209,15 +209,15 @@ export function ScanStatusPanel() {
       {/* Summary row — always visible */}
       <button onClick={() => { setExpanded(e => !e); if (!expanded) fetchStatus(); }}
         className="w-full px-3 py-2 flex items-center gap-2 text-left">
-        <span className="text-text-s text-[11px] shrink-0">伺服器掃描</span>
-        <span className="text-text-m text-[10px] shrink-0 num">{timeAgo(scan.at)}</span>
-        <span className={`text-[10px] shrink-0 ${btc.cls}`}>{btc.text}</span>
+        <span className="text-text-s text-fs-note shrink-0">伺服器掃描</span>
+        <span className="text-text-m text-fs-caption shrink-0 num">{timeAgo(scan.at)}</span>
+        <span className={`text-fs-caption shrink-0 ${btc.cls}`}>{btc.text}</span>
         {blockers.length > 0 && (
-          <span className="text-down text-[10px] shrink-0">{blockers.join(' ')}</span>
+          <span className="text-down text-fs-caption shrink-0">{blockers.join(' ')}</span>
         )}
         <span className="flex-1" />
         {scan.notified.length > 0 && (
-          <span className="text-up text-[10px] shrink-0 num">{scan.notified.length} 訊號</span>
+          <span className="text-up text-fs-caption shrink-0 num">{scan.notified.length} 訊號</span>
         )}
         <span className="text-text-m text-xs shrink-0">{expanded ? '▲' : '▼'}</span>
       </button>
@@ -226,7 +226,7 @@ export function ScanStatusPanel() {
       {expanded && (
         <div className="px-3 pb-2.5 border-t border-white/[0.06]">
           {(scan.circuitBreaker || scan.drawdownHalt || scan.eventFilter) && (
-            <p className="text-down/80 text-[10px] mt-2">
+            <p className="text-down/80 text-fs-caption mt-2">
               {typeof scan.circuitBreaker === 'string' ? scan.circuitBreaker : ''}
               {typeof scan.drawdownHalt === 'string' ? ` ${scan.drawdownHalt}` : ''}
               {typeof scan.eventFilter === 'string' ? ` ${scan.eventFilter}` : ''}
@@ -237,7 +237,7 @@ export function ScanStatusPanel() {
               const reg = c.regime ? (REGIME_LABEL[c.regime] ?? { text: c.regime, cls: 'text-text-m' }) : null;
               const isNotified = scan.notified.includes(c.symbol);
               return (
-                <div key={c.symbol} className="flex items-center gap-2 text-[10px] leading-4">
+                <div key={c.symbol} className="flex items-center gap-2 text-fs-caption leading-4">
                   <span className="text-text-p w-16 shrink-0 truncate num">{c.symbol.replace('USDT', '')}</span>
                   <span className={`w-10 shrink-0 num ${c.topScore >= 65 ? 'text-accent' : 'text-text-m'}`}>
                     {c.topScore > 0 ? `${c.topScore}分`
@@ -269,18 +269,18 @@ export function ScanStatusPanel() {
                 </p>
                 {qualityReasons.length > 0 && (
                   <div className="mb-1.5">
-                    <p className="text-text-m text-[9px] mb-0.5">品質關卡</p>
+                    <p className="text-text-m text-fs-micro mb-0.5">品質關卡</p>
                     {qualityReasons.map(r => <FunnelReasonRow key={r.key} r={r} />)}
                   </div>
                 )}
                 {capacityReasons.length > 0 && (
                   <div>
-                    <p className="text-text-m text-[9px] mb-0.5">容量關卡（曝險上限，非品質判斷）</p>
+                    <p className="text-text-m text-fs-micro mb-0.5">容量關卡（曝險上限，非品質判斷）</p>
                     {capacityReasons.map(r => <FunnelReasonRow key={r.key} r={r} />)}
                   </div>
                 )}
                 {funnel.reasons.length === 0 && (
-                  <p className="text-text-m text-[10px]">尚無被拒紀錄</p>
+                  <p className="text-text-m text-fs-caption">尚無被拒紀錄</p>
                 )}
               </div>
             );
@@ -296,7 +296,7 @@ export function ScanStatusPanel() {
                 if (!s) return null;
                 const decided = s.win + s.loss + s.stillOpen;
                 return (
-                  <p key={trigger} className="text-[10px] leading-4 mb-0.5 num text-text-m">
+                  <p key={trigger} className="text-fs-caption leading-4 mb-0.5 num text-text-m">
                     {TIME_STOP_LABEL[trigger]}：真實淨 {s.realNetR >= 0 ? '+' : ''}{s.realNetR}R
                     {decided > 0 && (
                       <> · 若不砍模擬淨 {s.netR >= 0 ? '+' : ''}{s.netR}R（賺{s.win} 虧{s.loss}{s.stillOpen > 0 ? ` 未平${s.stillOpen}` : ''}）</>
@@ -319,7 +319,7 @@ export function ScanStatusPanel() {
                 if (!s) return null;
                 const decided = s.win + s.loss + s.stillOpen;
                 return (
-                  <p key={trigger} className="text-[10px] leading-4 mb-0.5 num text-text-m">
+                  <p key={trigger} className="text-fs-caption leading-4 mb-0.5 num text-text-m">
                     {CANCEL_LABEL[trigger]}
                     {decided > 0 && (
                       <> · 若市價進場模擬淨 {s.netR >= 0 ? '+' : ''}{s.netR}R（賺{s.win} 虧{s.loss}{s.stillOpen > 0 ? ` 未平${s.stillOpen}` : ''}）</>
@@ -330,7 +330,7 @@ export function ScanStatusPanel() {
               })}
             </div>
           )}
-          <p className="text-text-m text-[9px] mt-2 num">
+          <p className="text-text-m text-fs-micro mt-2 num">
             持倉風險評分 {scan.totalOpenRisk}（非帳戶實際風險%）· 每 5 分鐘自動掃描 · 點擊標題可收合
           </p>
         </div>

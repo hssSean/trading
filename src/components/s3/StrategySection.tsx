@@ -12,7 +12,7 @@ export function StrategySection() {
   const alive = data?.heartbeatAt != null && data.now - data.heartbeatAt < HEARTBEAT_STALE_MS;
   const rows: [string, string, string?][] = [
     ['live-runner', data ? (alive ? '運作中' : `沒在跑${data.heartbeatAt ? `（最後 ${fmtT(data.heartbeatAt)}）` : ''}`) : '—', data ? (alive ? 'text-up' : 'text-down') : undefined],
-    ['模式', meta.mode === 'dry' ? 'DRY RUN（只印不下單）' : meta.mode === 'live' ? 'testnet 真下單' : '—', meta.mode === 'dry' ? 'text-[#F0B90B]' : undefined],
+    ['模式', meta.mode === 'dry' ? 'DRY RUN（只印不下單）' : meta.mode === 'live' ? 'testnet 真下單' : '—', meta.mode === 'dry' ? 'text-gold' : undefined],
     ...LEG_KEYS.map(k => { const h = legMeta(meta, k).halted; return [`${LEGS[k].name} 狀態`, h ? `⛔ 已停用：${h}` : '正常', h ? 'text-down' : undefined] as [string, string, string?]; }),
   ];
   return (
@@ -32,7 +32,7 @@ export function StrategySection() {
         <li>+1R 平 1/3（加碼也在 +1R）後止損移到保本；之後用 10 日低點移動止損</li>
         <li>停用：S3-A 回撤 &gt; 35% 或連虧 7；S3-B 回撤 &gt; 40% 或連虧 15</li>
       </ul>
-      <p className="text-text-m text-[11px] leading-5 mt-3">
+      <p className="text-text-m text-fs-note leading-5 mt-3">
         真下單／試跑切換在雲端機器的 live-runner：設 <span className="text-accent num">S3A_DRY_RUN=1</span> 只印不下單，拿掉後重啟恢復。
         月報：<span className="text-accent num">npm run s3s1-report</span>。
       </p>

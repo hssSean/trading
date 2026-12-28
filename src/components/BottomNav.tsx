@@ -28,7 +28,7 @@ export function BottomNav() {
   const openCount = useS3Store((s) => s.openCount);
 
   return (
-    <nav className="fixed bottom-0 left-0 right-0 max-w-xl mx-auto bg-[#0C1116] border-t border-white/[0.06] flex safe-bottom z-50">
+    <nav className="fixed bottom-0 left-0 right-0 max-w-xl mx-auto bg-navbar border-t border-white/[0.06] flex safe-bottom z-50">
       {NAV.map(({ href, label, Icon }) => {
         const active = isActive(href, pathname);
         const badge = href === '/signals' ? todayOpens : href === '/trades' ? openCount : 0;
@@ -37,12 +37,12 @@ export function BottomNav() {
             <span className="relative">
               <Icon size={21} strokeWidth={1.75} color={active ? '#2DD4BF' : '#59616E'} />
               {badge > 0 && (
-                <span className="absolute -top-1.5 -right-2.5 bg-accent text-[#08110F] text-[9px] font-medium rounded-full min-w-[15px] h-[15px] flex items-center justify-center px-[3px] num">
+                <span className="absolute -top-1.5 -right-2.5 bg-accent text-on-accent text-fs-micro font-medium rounded-full min-w-[15px] h-[15px] flex items-center justify-center px-[3px] num">
                   {badge > 99 ? '99+' : badge}
                 </span>
               )}
             </span>
-            <span className={`text-[11px] ${active ? 'text-accent font-medium' : 'text-text-m'}`}>{label}</span>
+            <span className={`text-fs-note ${active ? 'text-accent font-medium' : 'text-text-m'}`}>{label}</span>
           </Link>
         );
       })}

@@ -83,7 +83,7 @@ export default function LoginPage() {
           >
             {loading ? (
               <span className="flex items-center justify-center gap-2">
-                <span className="w-4 h-4 border-2 border-[#0A0D11] border-t-transparent rounded-full animate-spin" />
+                <span className="w-4 h-4 border-2 border-page border-t-transparent rounded-full animate-spin" />
                 {mode === 'login' ? '登入中…' : '建立帳號…'}
               </span>
             ) : mode === 'login' ? '登入' : '建立帳號'}

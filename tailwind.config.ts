@@ -1,34 +1,24 @@
 import type { Config } from 'tailwindcss';
+import tokens from './src/styles/tokens.json';
+
+// 設計變數的唯一來源是 src/styles/tokens.json（產生 src/styles/tokens.css）。這裡只負責把名稱接到 Tailwind，不寫數值。
+// 顏色用 rgb(var(--rgb-名稱) / <alpha-value>)，所以 bg-up/35 這種透明度寫法照常可用。
+const c = (k: string) => `rgb(var(--rgb-${k}) / <alpha-value>)`;
+const flat = Object.keys(tokens.colors).filter(k => !/^(green|red)-\d+$/.test(k));
+const scale = (p: string) => Object.fromEntries(Object.keys(tokens.colors).filter(k => k.startsWith(`${p}-`)).map(k => [k.slice(p.length + 1), c(k)]));
 
 const config: Config = {
   content: ['./src/**/*.{js,ts,jsx,tsx,mdx}'],
   theme: {
     extend: {
       colors: {
-        app: '#0B0E12',
-        surface: '#12161C',
-        'surface-alt': '#1A2029',
-        border: '#222A35',
-        'border-strong': '#2A323D',
-        accent: '#2DD4BF',
-        up: '#0ECB81',
-        down: '#F6465D',
-        'text-p': '#EAEDF2',
-        'text-s': '#97A2B0',
-        'text-m': '#59616E',
-        // Unify P&L greens/reds app-wide (deep-merged over Tailwind defaults so
-        // every existing text-green-400 / bg-red-500/10 picks up the new shades).
-        green: { 300: '#3DDC97', 400: '#0ECB81', 500: '#0ECB81', 600: '#0BA36A' },
-        red: { 300: '#F87088', 400: '#F6465D', 500: '#F6465D', 600: '#D93A4E' },
-        // 2026-12-13 視覺改版的 token（src/components/s3/ui.tsx）
-        c0: '#0C1015', c1: '#10151B', c2: '#161C24', 'c-line': '#1E252E',
-        t1: '#E8ECF1', t2: '#9AA4B2', t3: '#6B7482', warn: '#F5B84B', info: '#8AB4F8',
-        'card-2': '#141922',
-        'card-2-alt': '#12161C',
+        ...Object.fromEntries(flat.map(k => [k, c(k)])),
+        // 全站盈虧的綠紅（深度合併在 Tailwind 預設色階上，text-green-400 這類舊寫法也會用到同一組）
+        green: scale('green'),
+        red: scale('red'),
       },
-      borderRadius: {
-        'card-lg': '20px',
-      },
+      fontSize: Object.fromEntries(Object.keys(tokens.fontSizes).map(k => [k, `var(--${k})`])),
+      borderRadius: Object.fromEntries(Object.keys(tokens.radius).map(k => [k, `var(--radius-${k === 'DEFAULT' ? 'base' : k})`])),
       fontFamily: {
         mono: ['ui-monospace', 'SF Mono', 'JetBrains Mono', 'Menlo', 'monospace'],
       },

@@ -50,7 +50,7 @@ function Cell({ label, value, color, border }: { label: string; value: string; c
   return (
     <div className={`flex-1 px-3 ${border ? 'border-l border-white/[0.06]' : ''}`}>
       <div className="tlabel">{label}</div>
-      <div className="text-[15px] font-medium num mt-1" style={{ color }}>{value}</div>
+      <div className="text-fs-lead font-medium num mt-1" style={{ color }}>{value}</div>
     </div>
   );
 }
@@ -74,15 +74,15 @@ export function StatsHero({
             是兩個不同母體，但兩邊都只寫「結束」，看起來像同一個數字對不起來
             （實測 199 vs 84，差的 115 筆全是從未成交的推薦單）。標題改成
             「有損益」點明母體差異。 */}
-        <span className="text-text-m text-[10px] num">{closedCount} 筆有損益 · {pendingCount} 持倉</span>
+        <span className="text-text-m text-fs-caption num">{closedCount} 筆有損益 · {pendingCount} 持倉</span>
       </div>
 
       <div className="flex items-end gap-3 mt-2">
-        <span className="text-[29px] font-medium leading-none num" style={{ color: col(totalR) }}>
+        <span className="text-fs-display-s font-medium leading-none num" style={{ color: col(totalR) }}>
           {totalR == null ? '—' : `${sign(totalR)}${totalR.toFixed(1)}R`}
         </span>
         {avgR != null && (
-          <span className="text-[12px] num pb-0.5 text-text-s">每筆 {sign(avgR)}{avgR.toFixed(2)}R</span>
+          <span className="text-fs-label num pb-0.5 text-text-s">每筆 {sign(avgR)}{avgR.toFixed(2)}R</span>
         )}
         <span className="flex-1" />
         <Spark data={equity} />
@@ -90,10 +90,10 @@ export function StatsHero({
 
       {worthSplitting && (
         <div className="flex items-baseline gap-1.5 mt-1.5">
-          <span className="text-[11px] num font-medium" style={{ color: col(cleanR) }}>
+          <span className="text-fs-note num font-medium" style={{ color: col(cleanR) }}>
             {sign(cleanR!)}{cleanR!.toFixed(1)}R
           </span>
-          <span className="text-text-s text-[10px]">
+          <span className="text-text-s text-fs-caption">
             自 8/18 起（{cleanCount} 筆）— 這段才能拿來判斷策略
           </span>
         </div>

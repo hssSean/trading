@@ -19,7 +19,7 @@ export default function NewsPage() {
   const list = useMemo(() => (data ? filterNews(data.items, f) : []), [data, f]);
 
   return (
-    <div className="min-h-screen bg-[#0A0D11] text-[#E8ECF1]">
+    <div className="min-h-screen bg-page text-t1">
       <PageHeader title="市場新聞" sub={data ? newsHeaderText(data.meta, now) : undefined} back="/" />
       <div className="px-4 py-3 space-y-2.5 pb-24">
         <Seg value={f} options={FILTERS} onChange={setF} />
@@ -34,7 +34,7 @@ export default function NewsPage() {
               ))}
           </Card>
         )}
-        <p className="text-[#565E6B] text-[10px] leading-4 px-1 pt-1">{DISCLAIMER}</p>
+        <p className="text-faint text-fs-caption leading-4 px-1 pt-1">{DISCLAIMER}</p>
       </div>
     </div>
   );

@@ -1,0 +1,166 @@
+[
+ {
+  "id": "login",
+  "url": "/login",
+  "auth": false,
+  "note": "未登入才看得到登入表單"
+ },
+ {
+  "id": "home",
+  "url": "/",
+  "auth": true
+ },
+ {
+  "id": "portfolio",
+  "url": "/portfolio",
+  "auth": true
+ },
+ {
+  "id": "signals",
+  "url": "/signals",
+  "auth": true
+ },
+ {
+  "id": "ledgers",
+  "url": "/ledgers",
+  "auth": true
+ },
+ {
+  "id": "trades",
+  "url": "/trades",
+  "auth": true
+ },
+ {
+  "id": "news",
+  "url": "/news",
+  "auth": true
+ },
+ {
+  "id": "settings",
+  "url": "/settings",
+  "auth": true
+ },
+ {
+  "id": "office",
+  "url": "/office",
+  "auth": true
+ },
+ {
+  "id": "health-check",
+  "url": "/health-check",
+  "auth": true
+ },
+ {
+  "id": "legacy-home",
+  "url": "/legacy",
+  "auth": true,
+  "seed": true
+ },
+ {
+  "id": "legacy-signals",
+  "url": "/legacy/signals",
+  "auth": true,
+  "seed": true
+ },
+ {
+  "id": "legacy-trades",
+  "url": "/legacy/trades",
+  "auth": true,
+  "seed": true
+ },
+ {
+  "id": "analysis-btc",
+  "url": "/analysis/BTCUSDT",
+  "auth": true,
+  "seed": true
+ },
+ {
+  "id": "not-found",
+  "url": "/no-such-page",
+  "auth": true
+ },
+ {
+  "id": "home-expanded",
+  "url": "/",
+  "auth": true,
+  "actions": [
+   {
+    "click": "S3 testnet 真倉（EC2）"
+   },
+   {
+    "click": "DS 急跌反轉 24h",
+    "nth": 0
+   }
+  ],
+  "note": "首頁：展開 S3 testnet 真倉與第一個策略的理由"
+ },
+ {
+  "id": "ledgers-tabs",
+  "url": "/ledgers",
+  "auth": true,
+  "actions": [
+   {
+    "click": "持倉與紀錄（33）",
+    "partial": true
+   },
+   {
+    "click": "回測基準",
+    "nth": 3
+   }
+  ],
+  "note": "帳本：BR 持倉與紀錄、第 4 張卡的回測基準"
+ },
+ {
+  "id": "portfolio-trade",
+  "url": "/portfolio",
+  "auth": true,
+  "actions": [
+   {
+    "click": "已平倉",
+    "nth": 0
+   },
+   {
+    "click": "BLESS",
+    "nth": 0
+   }
+  ],
+  "note": "資金：篩已平倉並展開一筆交易"
+ },
+ {
+  "id": "settings-legacy",
+  "url": "/settings",
+  "auth": true,
+  "actions": [
+   {
+    "click": "展開",
+    "nth": 0
+   }
+  ],
+  "note": "設定：展開舊策略與診斷（含監控密鑰欄位、解除回撤停機）"
+ },
+ {
+  "id": "office-seat",
+  "url": "/office",
+  "auth": true,
+  "actions": [
+   {
+    "click": "BR",
+    "nth": 0
+   }
+  ],
+  "note": "辦公室：點座位的彈窗"
+ },
+ {
+  "id": "legacy-add-sheet",
+  "url": "/legacy",
+  "auth": true,
+  "seed": true,
+  "actions": [
+   {
+    "click": "+",
+    "nth": 0
+   }
+  ],
+  "note": "舊首頁：新增監控幣種底部彈窗"
+ }
+]
