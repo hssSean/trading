@@ -8,7 +8,7 @@ import { ACCTS, type AcctKey } from '@/lib/s3s1/engine';
 import type { PortfolioResp, PfTrade } from '@/lib/portfolio/build';
 import { STRATEGY_BLURB, STRATEGY_LABEL } from '@/lib/portfolio/build';
 import {
-  RANGE_LABEL, changeSince, drawdown, filterTrades, localDayStart, localMonthStart, openR, signed, sliceCurve, strategyStats,
+  RANGE_LABEL, changeSince, drawdown, filterTrades, localDayStart, localMonthStart, openR, openRStatus, signed, sliceCurve, strategyStats,
   type Range, type TradeFilter,
 } from '@/lib/portfolio/metrics';
 import { entryReason, exitPlan, exitReason } from '@/lib/portfolio/explain';
@@ -89,8 +89,9 @@ function Curve({ d, now }: { d: PortfolioResp; now: number }) {
   );
 }
 
-function OpenCard({ t, price }: { t: PfTrade; price: number | null }) {
-  const R = openR(t, price);
+function OpenCard({ t, price, d }: { t: PfTrade; price: number | null; d: PortfolioResp }) {
+  const st = openRStatus(t, d.ledgerRunAt, d.now);
+  const R = st.ok ? openR(t, price) : null;
   const plan = exitPlan(t);
   return (
     <div className="bg-c0 rounded-xl px-3 py-2.5 num">
@@ -99,7 +100,8 @@ function OpenCard({ t, price }: { t: PfTrade; price: number | null }) {
         <p className={`text-[14px] ${R == null ? 'text-t3' : color(R)}`}>{R == null ? '—' : signed(R, 2, 'R')}</p>
       </div>
       <p className="text-t2 text-[11px] mt-0.5">{STRATEGY_LABEL[t.acct]}・{mmdd(t.entryT)} 進場</p>
-      <p className="text-t3 text-[10.5px] mt-1 leading-4">進場價 {fmtPx(t.entry)}・現價 {fmtPx(price)}・停損 {plan.stopText}</p>
+      {!st.ok && <p className="text-warn text-[10.5px] mt-1 leading-4">⚠ {st.reason}</p>}
+      <p className="text-t3 text-[10.5px] mt-1 leading-4">進場價 {fmtPx(t.entry)}{st.ok ? `・現價 ${fmtPx(price)}` : ''}・停損 {plan.stopText}</p>
       <p className="text-t3 text-[10.5px] leading-4">停利：{plan.tpText}</p>
       <p className="text-t3 text-[10.5px] leading-4">出場條件：{plan.rule}</p>
     </div>
@@ -206,7 +208,7 @@ export default function PortfolioPage() {
               <CardTitle title="持倉中" right={`${open.length} 筆`} />
               <p className="text-t3 text-[10.5px] leading-4 mt-1">R：1R = 這單停損會虧的金額，+1R 就是賺了一份停損的錢。目前 R 用現價換算，未扣手續費與資金費。</p>
               <div className="mt-2 space-y-1.5">
-                {open.length === 0 ? <Empty text="目前沒有持倉。" /> : open.map(t => <OpenCard key={t.id + t.acct} t={t} price={prices[t.symbol]?.price || null} />)}
+                {open.length === 0 ? <Empty text="目前沒有持倉。" /> : open.map(t => <OpenCard key={t.id + t.acct} t={t} d={data} price={prices[t.symbol]?.price || null} />)}
               </div>
             </Card>
             <Trades d={data} />

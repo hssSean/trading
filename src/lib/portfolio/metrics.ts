@@ -1,6 +1,6 @@
 // 資金總覽的畫面計算（純函數，有單元測試）。時間區間的邊界用「使用者本地時間」，所以由呼叫端傳 now 與時區位移。
 import type { AcctKey } from '@/lib/s3s1/engine';
-import type { CurvePoint, PfTrade } from './build';
+import type { CurvePoint, PfTrade, PortfolioResp } from './build';
 
 /** 曲線上「t 之前（含）最後一個點」的權益；t 比第一點還早就回第一點 */
 export function equityAt(curve: CurvePoint[], t: number): number {
@@ -74,4 +74,28 @@ export function signed(x: number | null | undefined, d = 2, unit = ''): string {
   if (x == null || !Number.isFinite(x)) return '—';
   const s = Math.abs(x).toFixed(d);
   return `${x > 0 ? '+' : x < 0 && Number(s) !== 0 ? '−' : ''}${s}${unit}`;
+}
+
+/** 各帳本的記帳節奏（毫秒）與可容忍的延遲；對應 health.ts 的 LEDGERS */
+const H_ = 3_600_000;
+const LEDGER_PACE: Record<string, { key: keyof PortfolioResp['ledgerRunAt']; period: number; grace: number }> = {
+  s3a: { key: 's3', period: 24 * H_, grace: 3 * H_ }, s3b: { key: 's3', period: 24 * H_, grace: 3 * H_ },
+  s1: { key: 's1', period: 12 * H_, grace: 3 * H_ }, br: { key: 'br', period: 12 * H_, grace: 3 * H_ },
+  sq: { key: 'sq', period: 12 * H_, grace: 3 * H_ }, ds: { key: 'ds', period: H_, grace: 2 * H_ },
+};
+
+/**
+ * 這筆持倉現在能不能顯示「目前 R」。帳本太久沒記帳、或 DS 已過 24 小時到期但帳本還沒結算，
+ * 這筆單在真實規則下可能早就出場了，用今天的價格算 R 會誤導 → 不顯示，改說明原因。
+ */
+export function openRStatus(t: Pick<PfTrade, 'acct' | 'kind' | 'entryT'>, ledgerRunAt: PortfolioResp['ledgerRunAt'], now: number): { ok: true } | { ok: false; reason: string } {
+  const pace = LEDGER_PACE[t.acct];
+  const last = pace ? ledgerRunAt[pace.key] : null;
+  if (pace && last != null && now - last > pace.period + pace.grace) {
+    return { ok: false, reason: `帳本已 ${Math.floor((now - last) / H_)} 小時沒記帳，這筆可能早就出場了，先不顯示目前 R。` };
+  }
+  if (t.kind === 'DS' && now > t.entryT + 24 * H_ + 2 * H_) {
+    return { ok: false, reason: 'DS 持有滿 24 小時就該出場，這筆已超過還沒結算，先不顯示目前 R。' };
+  }
+  return { ok: true };
 }

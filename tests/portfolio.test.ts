@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Position, SignalLog } from '@/lib/s3s1/engine';
 import { buildCurve, buildPortfolio, type AcctInput, type PfTrade } from '@/lib/portfolio/build';
-import { changeSince, drawdown, equityAt, filterTrades, localDayStart, localMonthStart, openR, signed, sliceCurve, strategyStats } from '@/lib/portfolio/metrics';
+import { changeSince, drawdown, equityAt, filterTrades, localDayStart, localMonthStart, openR, openRStatus, signed, sliceCurve, strategyStats } from '@/lib/portfolio/metrics';
 import { entryReason, exitPlan, exitReason } from '@/lib/portfolio/explain';
 
 const H = 3_600_000, D = 24 * H;
@@ -144,5 +144,26 @@ describe('進場理由：只用真的存下來的數值', () => {
     expect(exitReason({ ...t, kind: 'DS', exitReason: 'time' })).toContain('24 小時');
     expect(exitPlan({ ...t, kind: 'DS' }).stopText).toBe('沒有停損');
     expect(exitPlan({ ...t, kind: 'S1', side: 1, entry: 100, stop: 90 }).tpText).toContain('107.5');
+  });
+});
+
+describe('舊持倉不顯示誤導的目前 R', () => {
+  const run = { s3: null, s1: null, br: NOW, ds: NOW, sq: null };
+  it('帳本新鮮、DS 未到期 → 可以顯示', () => {
+    expect(openRStatus({ acct: 'br', kind: 'BR', entryT: NOW - D }, run, NOW + H).ok).toBe(true);
+    expect(openRStatus({ acct: 'ds', kind: 'DS', entryT: NOW - 5 * H }, run, NOW + 0.5 * H).ok).toBe(true);
+  });
+  it('帳本太久沒記帳 → 不顯示並說明（BTW 那種：快照 12/22、現在 12/28）', () => {
+    const r = openRStatus({ acct: 'ds', kind: 'DS', entryT: NOW - 3 * H }, run, NOW + 6 * D);
+    expect(r.ok).toBe(false);
+    expect((r as { reason: string }).reason).toContain('沒記帳');
+  });
+  it('DS 已過 24 小時＋寬限還沒結算（帳本有在跑）→ 不顯示', () => {
+    const r = openRStatus({ acct: 'ds', kind: 'DS', entryT: NOW - 27 * H }, run, NOW + 0.5 * H);
+    expect(r.ok).toBe(false);
+    expect((r as { reason: string }).reason).toContain('24 小時');
+  });
+  it('沒有記帳時間資料的帳本（例如從沒跑過）不誤報過期', () => {
+    expect(openRStatus({ acct: 's1', kind: 'S1', entryT: NOW - D }, run, NOW).ok).toBe(true);
   });
 });
