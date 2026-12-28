@@ -29,8 +29,9 @@ export function EquityCurve({ points, initial }: { points: CurvePoint[]; initial
       { k: '最低', v: points[iMin].equity, y: py(points[iMin].equity) * H / 100 },
     ].sort((a, b) => a.y - b.y);
     for (let i = 1; i < labels.length; i++) if (labels[i].y - labels[i - 1].y < GAP) labels[i].y = labels[i - 1].y + GAP;
-    const over = labels[labels.length - 1].y - (H - 20);
-    if (over > 0) labels.forEach(l => { l.y -= over; });
+    // 超出底部時從最下面往上收，只推開擠到的，最上面的標籤才不會蓋到上方的說明字
+    let lim = H - 20;
+    for (let i = labels.length - 1; i >= 0; i--) { labels[i].y = Math.min(labels[i].y, lim); lim = labels[i].y - GAP; }
     return { d, px, py, t0, t1, tspan, iMax, iMin, labels };
   }, [points, initial]);
 

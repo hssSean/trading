@@ -15,6 +15,7 @@ import { Empty, ErrorBox, EXIT_LABEL, PageHeader, Row, Side, Sparkline, Stats, c
 import { StrategyBoardCard } from '@/components/s3/StatusCards';
 import { strategyBoard } from '@/lib/s3s1/statusView';
 import { Note, Section, Tabs, gl } from '@/components/paper/ui';
+import { NineList } from '@/components/books/NineList';
 
 function LedgerCard({ a, review }: { a: LedgerAcct; review?: StatusResp['review'] }) {
   const [tab, setTab] = useState<'none' | 'trades' | 'bench'>('none');
@@ -178,8 +179,7 @@ function ResearchCard({ data }: { data: LedgersResp }) {
   );
 }
 
-export default function LedgersPage() {
-  useMoneyTag('paper');
+function OldLedgers() {
   const { data, error, loading } = useS3Api<LedgersResp>('/api/s3/ledgers');
   const status = useS3Api<StatusResp>('/api/s3/status', 120_000);
   const rows = useMemo(() => (status.data ? strategyBoard(status.data) : []), [status.data]);
@@ -208,6 +208,18 @@ export default function LedgersPage() {
           原本的停用條件（回撤、連虧）照舊有效。
         </Note>
       )}
+    </div>
+  );
+}
+
+/** 上方切「新九本／舊六本」：兩套帳的起始資金和日期不同，所以分開看、不相加（2026-12-29） */
+export default function LedgersPage() {
+  useMoneyTag('paper');
+  const [tab, setTab] = useState<'nine' | 'old'>('nine');
+  return (
+    <div>
+      <Tabs value={tab} onChange={setTab} options={[['nine', '新九本'], ['old', '舊六本']]} label="哪一套模擬帳" />
+      {tab === 'nine' ? <NineList /> : <OldLedgers />}
     </div>
   );
 }

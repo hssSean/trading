@@ -11,7 +11,7 @@ import { overviewHeadline } from '@/lib/portfolio/sentence';
 import { regimeNote, todaySummary } from '@/lib/s3s1/view';
 import { EquityCurve } from '@/components/paper/EquityCurve';
 import { PaperTradeEntry } from '@/components/paper/PaperTrade';
-import { Gain, Headline, KV, Lead, Note, Section, Tabs, gl, sgn, tone } from '@/components/paper/ui';
+import { Btn, Gain, Headline, KV, Lead, Note, Section, Tabs, gl, sgn, tone } from '@/components/paper/ui';
 import { useMoneyTag } from '@/store/useMoneyTag';
 import { Empty, ErrorBox, Loading, coin, fmtT } from '@/components/s3/ui';
 import { useS3Store } from '@/store/useS3Store';
@@ -37,7 +37,7 @@ function Money({ d, now, headline }: { d: PortfolioResp; now: number; headline: 
   return (
     <>
       <Section grid>
-        <p className="text-fs-body text-text-s">紙上總資金（U）</p>
+        <p className="text-fs-body text-text-s">舊六本總資金（U）</p>
         <p className="num font-black text-fs-hero leading-none tracking-tight mt-1">{d.equityTotal.toFixed(2)}</p>
         <p className="text-fs-body-lg mt-2">從開始（{d.initialTotal.toFixed(0)}U）到現在：<Gain v={total} unit="U" />（{sgn(total / d.initialTotal * 100, 2, '%')}）</p>
         <div className="mt-4 border-t-4 border-t1 pt-3 grid grid-cols-3 gap-3">
@@ -115,6 +115,10 @@ export default function OverviewPage() {
         <>
           <Money d={d} now={now} headline={headline} />
           <Curve d={d} now={now} />
+          <Section title="新九本模擬帳">
+            <Lead>另外跑的九本新帳，和上面的舊六本分開算。</Lead>
+            <div className="mt-3"><Btn href="/ledgers">比較新九本</Btn></div>
+          </Section>
           <Section title="持倉中" right={`${open.length} 筆`}>
             <Note className="mb-2">R：1R ＝ 這單停損會虧的金額；+1R 就是賺了一份停損的錢。點一筆看進場理由與價位。</Note>
             {open.length === 0 ? <Empty text="目前沒有持倉。" /> : open.map(t => <PaperTradeEntry key={t.id + t.acct} t={t} d={d} price={prices[t.symbol]?.price || null} />)}

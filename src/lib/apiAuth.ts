@@ -9,7 +9,9 @@ export async function checkUserSession(req: NextRequest): Promise<string | null>
   if (!jwt) return null;
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL ?? '', key = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ?? '';
   if (!url || !key) return null;
-  const c = createClient(url, key, { global: { headers: { Authorization: `Bearer ${jwt}` } }, auth: { autoRefreshToken: false, persistSession: false } });
+  // 一定要 no-store：Next 會把這個 GET 照 token 快取起來，過期或登出的 token 就會一直被當成有效（2026-12-29 實測）
+  const noStore: typeof fetch = (u, i) => fetch(u, { ...i, cache: 'no-store' });
+  const c = createClient(url, key, { global: { headers: { Authorization: `Bearer ${jwt}` }, fetch: noStore }, auth: { autoRefreshToken: false, persistSession: false } });
   const { data: { user }, error } = await c.auth.getUser();
   return !error && user ? user.id : null;
 }
