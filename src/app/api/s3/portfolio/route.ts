@@ -7,7 +7,8 @@ import { buildPortfolio, type AcctInput } from '@/lib/portfolio/build';
 
 export const dynamic = 'force-dynamic';
 export const maxDuration = 10;
-const SIGNALS = 300;
+// 進場理由要從訊號紀錄配對。Redis 保留最多 5000 筆（engine.ts ltrim），目前約 800 筆；只讀 300 筆時 166 單只配到 72 單（2026-12-28 實測）。
+const SIGNALS = 2000;
 
 export async function GET(req: NextRequest) {
   if (!(await checkUserSession(req))) return NextResponse.json({ ok: false, reason: '尚未登入' }, { status: 401 });

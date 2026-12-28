@@ -1,6 +1,6 @@
 'use client';
 // 資金總覽（2026-12-28）：總資金、資金曲線、持倉中的單、交易紀錄（含進場理由）、各策略成績。
-// 只用紙上帳本（Redis s3s1:*，不下單、不是真錢）。資料：/api/s3/portfolio（60 秒）。價格：既有的 PriceFeed。
+// 只用紙上帳本（Redis s3s1:*，不下單、不是真錢）。資料：/api/s3/portfolio（120 秒）。價格：既有的 PriceFeed。
 import { useEffect, useMemo, useState } from 'react';
 import { useS3Api } from '@/lib/s3s1/useS3Api';
 import { usePriceStore } from '@/store/usePriceStore';
@@ -187,7 +187,7 @@ function Strategies({ d }: { d: PortfolioResp }) {
 }
 
 export default function PortfolioPage() {
-  const { data, error, loading } = useS3Api<PortfolioResp>('/api/s3/portfolio', 60_000);
+  const { data, error, loading } = useS3Api<PortfolioResp>('/api/s3/portfolio', 120_000);
   const prices = usePriceStore(s => s.prices);
   const setExtra = usePriceStore(s => s.setExtraSymbols);
   const open = useMemo(() => (data ? data.trades.filter(t => t.status === 'open') : []), [data]);
