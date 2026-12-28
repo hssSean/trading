@@ -12,7 +12,7 @@ const STRONG: Record<StratStatus, boolean> = { keep: false, observe: false, opti
 
 export function Badge({ s, label }: { s: StratStatus; label: string }) {
   return (
-    <span className={`shrink-0 inline-flex items-center gap-1 text-fs-note leading-6 px-2 border ${s === 'shadow' ? 'border-dashed' : ''} ${STRONG[s] ? 'border-down text-down font-black' : 'border-t1 text-t1 font-bold'}`}>
+    <span className={`shrink-0 inline-flex items-center gap-1 text-fs-note leading-6 px-2.5 rounded-full border ${s === 'shadow' ? 'border-dashed' : ''} ${STRONG[s] ? 'border-down text-down font-black' : 'border-t1 text-t1 font-bold'}`}>
       <span aria-hidden>{MARK[s]}</span>{label}
     </span>
   );

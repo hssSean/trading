@@ -11,13 +11,14 @@ import { overviewHeadline } from '@/lib/portfolio/sentence';
 import { regimeNote, todaySummary } from '@/lib/s3s1/view';
 import { EquityCurve } from '@/components/paper/EquityCurve';
 import { PaperTradeEntry } from '@/components/paper/PaperTrade';
-import { Gain, KV, Lead, Note, Section, Tabs, gl, sgn, tone } from '@/components/paper/ui';
-import { Empty, ErrorBox, Loading, PageHeader, coin, fmtT } from '@/components/s3/ui';
+import { Gain, Headline, KV, Lead, Note, Section, Tabs, gl, sgn, tone } from '@/components/paper/ui';
+import { useMoneyTag } from '@/store/useMoneyTag';
+import { Empty, ErrorBox, Loading, coin, fmtT } from '@/components/s3/ui';
 import { useS3Store } from '@/store/useS3Store';
 
 const LONG_ACCTS = ['s3a', 's3b', 's1', 'sq'];
 
-function Money({ d, now }: { d: PortfolioResp; now: number }) {
+function Money({ d, now, headline }: { d: PortfolioResp; now: number; headline: string }) {
   const [open, setOpen] = useState(false);
   const off = -new Date(now).getTimezoneOffset();
   const day = changeSince(d.curve, localDayStart(now, off), d.equityTotal);
@@ -26,25 +27,42 @@ function Money({ d, now }: { d: PortfolioResp; now: number }) {
   const total = d.equityTotal - d.initialTotal;
   const lastRun = Math.max(0, ...Object.values(d.ledgerRunAt).map(x => x ?? 0));
   const stale = lastRun > 0 && d.now - lastRun > 14 * 3_600_000;
+  const cell = (label: string, v: number, extra?: string) => (
+    <div className="min-w-0">
+      <p className="text-text-s text-fs-note">{label}</p>
+      <p className={`num font-black text-fs-body-lg leading-tight ${tone(v)}`}>{gl(v)} {sgn(v, 2, 'U')}</p>
+      {extra && <p className={`num text-fs-note ${tone(v)}`}>{extra}</p>}
+    </div>
+  );
   return (
-    <Section title="資金" right={<>資料更新 {fmtT(d.now)}</>} strong>
-      <Lead>
-        起始 {d.initialTotal.toFixed(0)}U，到現在 <Gain v={total} unit="U" />（{sgn(total / d.initialTotal * 100, 2, '%')}）。
-        今天 <Gain v={day.abs} unit="U" />，本月 <Gain v={month.abs} unit="U" />。
-        離最高點 {dd.peak.toFixed(2)}U {dd.ddPct > 0.005 ? <>回撤了 <b className="text-down">−{dd.ddPct.toFixed(2)}%</b></> : '沒有回撤'}。
-      </Lead>
-      <Note className="mt-2">帳本最近記帳 {lastRun ? fmtT(lastRun) : '沒有紀錄'}。權益只算已平倉的損益，持倉中的單不按市價重估。</Note>
-      {stale && <p className="font-bold mt-2">⚠ 帳本已 {Math.floor((d.now - lastRun) / 3_600_000)} 小時沒記帳（正常 12 小時內會更新），下面持倉可能已經出場，數字先別當最新。</p>}
-      <button onClick={() => setOpen(v => !v)} className="mt-1 underline underline-offset-4 text-fs-body min-h-[44px]">{open ? '收起' : '這個總資金是怎麼算的？'}</button>
-      {open && (
-        <div className="mt-1">
-          <Note>下面 {d.accounts.length} 個紙上帳戶是各自獨立的虛擬帳戶，總資金＝各帳戶目前權益相加；累計報酬＝總損益 ÷ 總起始，不是把各策略的 % 相加。</Note>
-          <div className="mt-2"><KV items={d.accounts.map(a => [`${a.name}${a.retired ? '（已淘汰）' : ''}`, <span key={a.key}>起始 {a.initial.toFixed(0)} → <b className={tone(a.equity - a.initial)}>{a.equity.toFixed(2)}U</b></span>])} /></div>
-          <Note className="mt-2">測試網帳戶另外算，不在這裡；回測成績在「策略」分頁，不混進這個總數。</Note>
-          {Math.abs(d.check.diff) > 0.01 && <p className="font-bold mt-2">⚠ 曲線與帳戶權益差 {d.check.diff.toFixed(2)}U（{d.check.missingEquity} 筆已平倉單缺損益紀錄），曲線最後一點以帳戶權益為準。</p>}
+    <>
+      <Section grid>
+        <p className="text-fs-body text-text-s">紙上總資金（U）</p>
+        <p className="num font-black text-fs-hero leading-none tracking-tight mt-1">{d.equityTotal.toFixed(2)}</p>
+        <p className="text-fs-body-lg mt-2">從開始（{d.initialTotal.toFixed(0)}U）到現在：<Gain v={total} unit="U" />（{sgn(total / d.initialTotal * 100, 2, '%')}）</p>
+        <div className="mt-4 border-t-4 border-t1 pt-3 grid grid-cols-3 gap-3">
+          {cell('今天', day.abs, day.pct == null ? undefined : sgn(day.pct, 2, '%'))}
+          {cell('這個月', month.abs, month.pct == null ? undefined : sgn(month.pct, 2, '%'))}
+          <div className="min-w-0">
+            <p className="text-text-s text-fs-note">離最高點</p>
+            <p className={`num font-black text-fs-body-lg leading-tight ${dd.ddPct > 0.005 ? 'text-down' : ''}`}>{dd.ddPct > 0.005 ? `虧 −${dd.ddPct.toFixed(2)}%` : '沒有回撤'}</p>
+            <p className="num text-fs-note text-text-s">最高 {dd.peak.toFixed(2)}U</p>
+          </div>
         </div>
-      )}
-    </Section>
+        <Note className="mt-3">資料更新 {fmtT(d.now)}・帳本最近記帳 {lastRun ? fmtT(lastRun) : '沒有紀錄'}。權益只算已平倉的損益，持倉中的單不按市價重估。</Note>
+        {stale && <p className="font-bold mt-2">⚠ 帳本已 {Math.floor((d.now - lastRun) / 3_600_000)} 小時沒記帳（正常 12 小時內會更新），下面持倉可能已經出場，數字先別當最新。</p>}
+        <button onClick={() => setOpen(v => !v)} className="mt-1 underline underline-offset-4 text-fs-body min-h-[44px]">{open ? '收起' : '這個總資金是怎麼算的？'}</button>
+        {open && (
+          <div className="mt-1">
+            <Note>下面 {d.accounts.length} 個紙上帳戶是各自獨立的虛擬帳戶，總資金＝各帳戶目前權益相加；累計報酬＝總損益 ÷ 總起始，不是把各策略的 % 相加。</Note>
+            <div className="mt-2"><KV items={d.accounts.map(a => [`${a.name}${a.retired ? '（已淘汰）' : ''}`, <span key={a.key}>起始 {a.initial.toFixed(0)} → <b className={tone(a.equity - a.initial)}>{a.equity.toFixed(2)}U</b></span>])} /></div>
+            <Note className="mt-2">測試網帳戶另外算，不在這裡；回測成績在「策略」分頁，不混進這個總數。</Note>
+            {Math.abs(d.check.diff) > 0.01 && <p className="font-bold mt-2">⚠ 曲線與帳戶權益差 {d.check.diff.toFixed(2)}U（{d.check.missingEquity} 筆已平倉單缺損益紀錄），曲線最後一點以帳戶權益為準。</p>}
+          </div>
+        )}
+      </Section>
+      <Headline>{headline}</Headline>
+    </>
   );
 }
 
@@ -52,7 +70,7 @@ function Curve({ d, now }: { d: PortfolioResp; now: number }) {
   const [range, setRange] = useState<Range>('all');
   const pts = useMemo(() => sliceCurve(d.curve, range, now), [d.curve, range, now]);
   return (
-    <Section title="資金曲線" right="已平倉損益">
+    <Section title="資金曲線" right="已平倉損益" grid>
       <Tabs value={range} onChange={setRange} options={(Object.keys(RANGE_LABEL) as Range[]).map(k => [k, RANGE_LABEL[k]] as [Range, string])} />
       <div className="mt-2"><EquityCurve points={pts} initial={d.initialTotal} /></div>
     </Section>
@@ -87,15 +105,15 @@ export default function OverviewPage() {
   }, [led.data]);
   const longOpen = open.filter(t => t.side === 1).length;
 
+  useMoneyTag('paper');
+  const headline = d && day ? `${overviewHeadline(day.abs, d.equityTotal)}。目前持倉 ${open.length} 筆（做多 ${longOpen}、做空 ${open.length - longOpen}），今天平倉 ${closedToday.length} 筆。` : '';
   return (
     <div>
-      <PageHeader money="paper" title={d && day ? overviewHeadline(day.abs, d.equityTotal) : '讀取今天的損益中…'}
-        sub={d ? `目前持倉 ${open.length} 筆（做多 ${longOpen}、做空 ${open.length - longOpen}），今天平倉 ${closedToday.length} 筆。` : undefined} />
       {pf.loading && !d && <Loading />}
       {pf.error && <ErrorBox text={pf.error} />}
       {d && (
         <>
-          <Money d={d} now={now} />
+          <Money d={d} now={now} headline={headline} />
           <Curve d={d} now={now} />
           <Section title="持倉中" right={`${open.length} 筆`}>
             <Note className="mb-2">R：1R ＝ 這單停損會虧的金額；+1R 就是賺了一份停損的錢。點一筆看進場理由與價位。</Note>

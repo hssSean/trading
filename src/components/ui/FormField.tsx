@@ -6,7 +6,7 @@ interface FormFieldProps {
   placeholder?: string;
 }
 
-/** 輸入欄：只有底線，沒有框；標籤在上面（13px 以上） */
+/** 輸入欄：圓角 10、底色比卡片深一階、沒有外框；標籤在上面（13px 以上） */
 export function FormField({ label, type = 'text', value, onChange, placeholder }: FormFieldProps) {
   return (
     <label className="block">
@@ -16,7 +16,7 @@ export function FormField({ label, type = 'text', value, onChange, placeholder }
         value={value}
         onChange={e => onChange(e.target.value)}
         placeholder={placeholder}
-        className="w-full bg-transparent border-b border-hair-strong px-1 py-3 min-h-[44px] text-fs-body text-t1 outline-none focus:border-t1 placeholder:text-text-s"
+        className="w-full bg-page rounded-ctl px-3 py-3 min-h-[44px] text-fs-body text-t1 outline-none focus:ring-2 focus:ring-sel-bg placeholder:text-text-s"
       />
     </label>
   );

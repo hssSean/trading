@@ -48,15 +48,15 @@ export function VersionGate() {
   if (!shouldPromptUpdate({ local: LOCAL_SHA, server: serverSha, dismissed })) return null;
 
   return (
-    <div className="sticky top-0 z-50 flex items-center gap-3 px-4 py-2 bg-t1 text-page">
-      <span className="text-page text-fs-body font-bold flex-1">
+    <div className="sticky top-0 z-50 flex items-center gap-3 px-4 py-2 bg-sel-bg text-sel-fg">
+      <span className="text-sel-fg text-fs-body font-bold flex-1">
         有新版本可用 —— 目前畫面跑的是舊程式碼
       </span>
       <button
         // 刻意不自動重載：重載會清掉未存的筆記編輯，也可能發生在你正盯著一筆
         // 持倉的時候。什麼時候中斷由使用者決定。
         onClick={() => window.location.reload()}
-        className="text-fs-body px-3 min-h-[44px] border-2 border-page font-black active:opacity-70"
+        className="text-fs-body px-3 min-h-[44px] rounded-ctl border-2 border-sel-fg font-black active:opacity-70"
       >
         更新
       </button>

@@ -12,8 +12,8 @@
 html, body {
   background-color: var(--bg);
   color: var(--t1);
-  /* 報紙：Noto Serif TC（next/font 載入 400／700／900），備援 Songti TC */
-  font-family: var(--font-serif), 'Noto Serif TC', 'Songti TC', 'Source Han Serif TC', serif;
+  /* Schibsted Grotesk（拉丁、數字）＋ Noto Sans TC（中文），next/font 載入 400／700／900 */
+  font-family: var(--font-grotesk), var(--font-tc), 'PingFang TC', 'Microsoft JhengHei', system-ui, sans-serif;
   font-size: 16px;
   line-height: 1.65;
   font-variant-numeric: tabular-nums;
@@ -26,16 +26,26 @@ button, select, summary { min-height: 44px; }
 input:not([type='checkbox']):not([type='radio']), select, textarea { min-height: 44px; font-size: 16px; }
 a { color: inherit; text-decoration: none; }
 :focus-visible { outline: 2px solid var(--t1); outline-offset: 2px; }
-::selection { background: var(--t1); color: var(--bg); }
+::selection { background: rgb(var(--rgb-sel-bg)); color: rgb(var(--rgb-sel-fg)); }
 
-/* 舊頁面（舊策略、體檢、個幣分析、設定）裡原本的「底色＋四邊框」方塊：拿掉底色與左右邊線，只留上下細線＝報紙的分段線 */
+/* 舊頁面裡原本的「底色＋四邊框」方塊：改成白卡片（圓角 14、沒有外框） */
 .paper-flat [class*='bg-c1'][class*='border'],
 .paper-flat [class*='bg-panel'][class*='border'],
 .paper-flat [class*='bg-card-2'][class*='border'],
 .paper-flat [class*='bg-surface'][class*='border'] {
-  background-color: transparent;
-  border-left-width: 0;
-  border-right-width: 0;
+  border-color: transparent;
+  border-radius: 14px;
+}
+
+/* 舊頁面的按鈕：有色框的＝黑底白字（深色模式反過來）；灰框的＝淺底、沒有外框 */
+.paper-flat button[class*='border-accent'], .paper-flat button[class*='border-up/'], .paper-flat button[class*='border-amber'] {
+  background-color: rgb(var(--rgb-sel-bg)); color: rgb(var(--rgb-sel-fg)); border-color: transparent; border-radius: 10px; font-weight: 700;
+}
+.paper-flat button[class*='border-white'], .paper-flat button[class*='border-hair'] {
+  background-color: rgb(var(--rgb-page)); color: rgb(var(--rgb-t1)); border-color: transparent; border-radius: 10px;
+}
+.paper-flat button[class*='border-down'] {
+  background-color: rgb(var(--rgb-down)); color: rgb(var(--rgb-sel-fg)); border-color: transparent; border-radius: 10px; font-weight: 700;
 }
 
 /* 數字：跟內文同一組無襯線字、等寬數字（2026-12-13：原本用 monospace，Windows 沒有 SF Mono 時退成襯線等寬字，跟中文不搭） */
@@ -61,41 +71,48 @@ a { color: inherit; text-decoration: none; }
 .safe-top { padding-top: env(safe-area-inset-top, 0px); }
 
 @layer utilities {
-  /* 報紙：沒有卡片、圓角、陰影，用細線分段 */
+  /* 方格紙：白卡片、圓角 14、沒有陰影和外框 */
   .card {
-    @apply border-t border-hair pt-4 pb-5;
+    @apply bg-card rounded-card p-4;
   }
   .card-hover {
     @apply card active:opacity-70 cursor-pointer;
   }
-  /* 多空：文字加粗＋邊線，不只靠顏色（內容本身有「多／空」字樣） */
+  /* 16px 方格紙紋（只用在紙上帳的總資金卡與資金曲線卡） */
+  .grid-paper {
+    background-image:
+      linear-gradient(to right, rgb(var(--rgb-grid)) 1px, transparent 1px),
+      linear-gradient(to bottom, rgb(var(--rgb-grid)) 1px, transparent 1px);
+    background-size: 16px 16px;
+    background-position: -1px -1px;
+  }
+  /* 多空標籤：文字加外框，不只靠顏色 */
   .badge-long {
-    @apply text-up border border-up px-1.5 text-fs-note font-bold;
+    @apply text-up border border-up px-1.5 text-fs-note font-bold rounded;
   }
   .badge-short {
-    @apply text-down border border-down px-1.5 text-fs-note font-bold;
+    @apply text-down border border-down px-1.5 text-fs-note font-bold rounded;
   }
   .badge-tf {
     @apply text-text-s text-fs-note;
   }
-  /* 按鈕：方框、粗字，至少 44px 高 */
+  /* 按鈕：黑底白字（深色模式反過來），圓角 10，至少 44px 高 */
   .btn-primary {
-    @apply border-2 border-t1 text-t1 font-black min-h-[44px] px-4 py-2 active:opacity-70;
+    @apply bg-sel-bg text-sel-fg font-black min-h-[44px] px-4 py-2 rounded-ctl active:opacity-70;
   }
-  /* 文字分頁：選取＝白字加底線 */
+  /* 選項：沒選＝卡片色，選到＝黑底白字 */
   .chip {
-    @apply border-b-2 border-transparent text-text-s px-1.5 py-2 min-h-[44px] cursor-pointer;
+    @apply bg-card text-t1 px-3 py-2 min-h-[44px] rounded-ctl cursor-pointer;
   }
   .chip-active {
-    @apply border-t1 text-t1 font-black;
+    @apply bg-sel-bg text-sel-fg font-black;
   }
   .input-field {
-    @apply w-full bg-transparent text-t1 px-1 py-3 text-base border-b border-hair-strong focus:border-t1 outline-none placeholder:text-text-s min-h-[44px];
+    @apply w-full bg-page text-t1 rounded-ctl px-3 py-3 text-base outline-none focus:ring-2 focus:ring-sel-bg placeholder:text-text-s min-h-[44px];
   }
   .tlabel {
-    @apply text-text-s text-fs-caption tracking-[0.04em];
+    @apply text-text-s text-fs-caption tracking-[0.02em];
   }
-  /* 進場動畫關掉：報紙不跳動 */
   .card-enter {
     animation: none;
   }

@@ -8,6 +8,8 @@ import { tradeSentence } from '@/lib/portfolio/sentence';
 import { fmtD, fmtPx, fmtT, fmtU } from '@/components/s3/ui';
 import { Entry, KV, PriceLine, gl, sgn, tone } from './ui';
 
+const coinOf = (x: string) => x.replace(/USDT$/, '');
+
 export function PaperTradeEntry({ t, d, price }: { t: PfTrade; d: PortfolioResp; price?: number | null }) {
   const done = t.status === 'done';
   const st = done ? ({ ok: true } as const) : openRStatus(t, d.ledgerRunAt, d.now);
@@ -15,9 +17,12 @@ export function PaperTradeEntry({ t, d, price }: { t: PfTrade; d: PortfolioResp;
   const why = entryReason(t, d.dsHi);
   const plan = exitPlan(t);
   const noStop = t.kind === 'DS';
-  const valueText = R == null ? '—' : `${sgn(R, 2, 'R')}`;
+  const valueText = R == null ? (!done && st.ok ? '取價中' : '—') : sgn(R, 2, 'R');
+  const pnl = done ? (t.pnlUsdt ?? null) : R != null ? R * t.riskUsdt : null;
+  const value2 = pnl == null ? undefined : `${gl(pnl)} ${sgn(pnl, 2, 'U')}`;
   return (
-    <Entry sentence={tradeSentence(t)} value={valueText} valueClass={tone(R)}>
+    <Entry side={t.side} title={coinOf(t.symbol)} sub={`${STRATEGY_LABEL[t.acct]}${done ? '' : '・持倉中'}`} value={valueText} value2={value2} valueClass={tone(done ? t.netR : R)}>
+      <p className="mb-2 font-bold">{tradeSentence(t)}</p>
       {done ? (
         <p className="mb-1"><b className={tone(t.netR)}>{gl(t.netR)} {sgn(t.netR, 2, 'R')}</b>（{fmtU(t.pnlUsdt)}）。{fmtT(t.entryT)} 進場，{fmtT(t.exitT)} 平倉。</p>
       ) : st.ok ? (

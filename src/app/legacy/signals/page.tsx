@@ -85,7 +85,7 @@ export default function SignalsPage() {
       <div className="flex-1 overflow-y-auto px-3 pt-3 scroll-container">
         {filtered.length === 0 ? (
           <div className="flex flex-col items-center justify-center h-64 gap-4 text-center">
-            <span className="text-hair-strong text-2xl num">[ ]</span>
+            <span className="text-text-s text-2xl num">[ ]</span>
             <div>
               <p className="text-sub font-medium">
                 {allSignals.length === 0 ? '還沒有交易信號' : '沒有符合篩選條件的信號'}

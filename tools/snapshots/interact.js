@@ -7,7 +7,7 @@ const res = [];
 const ok = (name, cond, extra = '') => { res.push([cond ? 'PASS' : 'FAIL', name, extra]); };
 (async () => {
   const b = await chromium.launch({ executablePath: CHROME });
-  const ctx = await b.newContext({ viewport: { width: 390, height: 1700 }, locale: 'zh-TW', timezoneId: 'Asia/Taipei', serviceWorkers: 'block' });
+  const ctx = await b.newContext({ viewport: { width: 390, height: 1700 }, colorScheme: process.argv[3] || 'light', locale: 'zh-TW', timezoneId: 'Asia/Taipei', serviceWorkers: 'block' });
   await ctx.addInitScript(() => {
     const exp = Math.floor(Date.parse('2026-12-28T14:00:00Z') / 1000) + 36000;
     localStorage.setItem('sb-localhost-auth-token', JSON.stringify({ access_token: 'demo.token.value', refresh_token: 'demo', token_type: 'bearer', expires_in: 36000, expires_at: exp, user: { id: 'u-demo', aud: 'authenticated', email: 'demo@example.invalid', app_metadata: {}, user_metadata: {}, created_at: '2026-01-01' } }));
@@ -24,14 +24,19 @@ const ok = (name, cond, extra = '') => { res.push([cond ? 'PASS' : 'FAIL', name,
   // 1. 舊網址轉到總覽
   await p.goto(BASE + '/portfolio', { waitUntil: 'load' }); await p.waitForTimeout(4000);
   ok('舊網址 /portfolio 轉到 /', new URL(p.url()).pathname === '/', p.url());
-  ok('總覽第一句是數字寫成的白話標題', /今天(賺|虧|沒有損益)/.test(await p.locator('h1').first().innerText()), await p.locator('h1').first().innerText());
-  ok('頁首有「交易日報」與紙上虛線標', (await p.locator('body').innerText()).includes('交易日報') && (await p.locator('body').innerText()).includes('紙上交易，不是真錢'));
-  ok('沒有底部選單（只有頂端 5 個分頁）', (await p.locator('nav').count()) === 1 && (await p.locator('nav a').count()) === 5);
+  const bodyTxt = await p.locator('body').innerText();
+  ok('總覽有數字寫成的白話標題（在第一張卡片下方）', /今天(賺|虧|沒有損益)[^。]*總資金/.test(bodyTxt), (bodyTxt.match(/今天(賺|虧|沒有損益)[^。]*。/) || [''])[0]);
+  ok('頁首：左邊頁名「總覽」、右邊「紙上交易，不是真錢」，沒有「交易日報」', (await p.locator('h1').first().innerText()) === '總覽' && bodyTxt.includes('紙上交易，不是真錢') && !bodyTxt.includes('交易日報'));
+  ok('錢的標示整頁只出現一次', (bodyTxt.match(/紙上交易，不是真錢/g) || []).length === 1 && !bodyTxt.includes('測試網，不是真錢'), String((bodyTxt.match(/不是真錢/g) || []).length));
+  const nb = await p.locator('nav').first().boundingBox();
+  ok('底部固定選單五格，貼在畫面底部', (await p.locator('nav a').count()) === 5 && nb && Math.abs(nb.y + nb.height - 1700) < 2, JSON.stringify(nb));
+  ok('選到的那格反白（黑底白字）', await p.locator('nav a[aria-current=page]').evaluate(el => getComputedStyle(el).backgroundColor !== 'rgba(0, 0, 0, 0)'));
 
   // 2. 展開一筆持倉
-  await p.getByText('做空 TAO，12/26 進場，還沒平倉。').first().click(); await p.waitForTimeout(400);
+  await p.getByText('TAO', { exact: true }).first().click(); await p.waitForTimeout(400);
   const body1 = await p.locator('body').innerText();
-  ok('展開持倉：看得到進場理由、價位線、數值', body1.includes('為什麼進場') && body1.includes('止損') && body1.includes('進場價'));
+  ok('展開持倉：看得到進場理由、價位橫條、數值', body1.includes('為什麼進場') && body1.includes('止損') && body1.includes('進場價'));
+  ok('持倉列顯示目前 R（不是「—」）', /−?\+?[−+]\d+\.\d\dR/.test(await p.locator('main').first().innerText()));
 
   // 3. 交易分頁：紙上篩選
   await p.getByRole('link', { name: '交易' }).click(); await p.waitForTimeout(3000);
@@ -45,6 +50,15 @@ const ok = (name, cond, extra = '') => { res.push([cond ? 'PASS' : 'FAIL', name,
   // 4. 設定：儲存、風險比例、刪除確認
   await p.goto(BASE + '/settings', { waitUntil: 'load' }); await p.waitForTimeout(4000);
   await p.getByText('展開', { exact: true }).first().click(); await p.waitForTimeout(500);
+  const pw = p.locator('input[type=password]');
+  ok('設定：Webhook 密鑰預設遮住（密碼欄）', (await pw.count()) === 1);
+  const txtBefore = await p.locator('body').innerText();
+  ok('設定：含密鑰的網址與環境變數預設遮住', txtBefore.includes('secret=••••••••') && txtBefore.includes('WEBHOOK_SECRET=••••••••') && !txtBefore.includes('demo-secret-not-real'));
+  await p.getByRole('button', { name: '顯示', exact: true }).click(); await p.waitForTimeout(300);
+  const txtShown = await p.locator('body').innerText();
+  ok('設定：按「顯示」後看得到密鑰與網址', (await p.locator('input[type=password]').count()) === 0 && txtShown.includes('secret=demo-secret-not-real') && txtShown.includes('WEBHOOK_SECRET=demo-secret-not-real'));
+  await p.getByRole('button', { name: '隱藏', exact: true }).click(); await p.waitForTimeout(300);
+  ok('設定：按「隱藏」後又遮住', (await p.locator('input[type=password]').count()) === 1 && !(await p.locator('body').innerText()).includes('demo-secret-not-real'));
   const input = p.locator('input').first();
   await input.fill('new-secret-for-test');
   await p.getByRole('button', { name: '存', exact: true }).click(); await p.waitForTimeout(500);

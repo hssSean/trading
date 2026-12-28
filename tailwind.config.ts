@@ -23,10 +23,10 @@ const config: Config = {
         xs: ['13px', '1.6'], sm: ['15px', '1.6'], base: ['16px', '1.65'], lg: ['17px', '1.6'], xl: ['20px', '1.4'], '2xl': ['23px', '1.3'],
       },
       borderRadius: Object.fromEntries(Object.keys(tokens.radius).map(k => [k, `var(--radius-${k === 'DEFAULT' ? 'base' : k})`])),
-      // 報紙版面：沒有陰影
+      // 方格紙：卡片不要陰影
       boxShadow: { DEFAULT: 'none', sm: 'none', md: 'none', lg: 'none', xl: 'none', '2xl': 'none', inner: 'none' },
       fontFamily: {
-        serif: ['var(--font-serif)', 'Songti TC', 'serif'],
+        sans: ['var(--font-grotesk)', 'var(--font-tc)', 'system-ui', 'PingFang TC', 'Microsoft JhengHei', 'sans-serif'],
         mono: ['ui-monospace', 'SF Mono', 'JetBrains Mono', 'Menlo', 'monospace'],
       },
       screens: { xs: '360px' },

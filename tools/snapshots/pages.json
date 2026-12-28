@@ -76,8 +76,8 @@
   "auth": true,
   "actions": [
    {
-    "click": "做空 TAO，12/26 進場，還沒平倉。",
-    "partial": true
+    "click": "TAO",
+    "nth": 0
    }
   ],
   "note": "總覽：展開一筆持倉"

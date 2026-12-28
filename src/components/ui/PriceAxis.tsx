@@ -63,7 +63,7 @@ export function PriceAxis({
         <div className="relative h-[34px]">
           <div
             className="absolute -translate-x-1/2 whitespace-nowrap text-fs-note num px-1.5 py-0.5 rounded"
-            style={{ left: `${markerPct}%`, color: markerColor, backgroundColor: 'rgba(255,255,255,0.06)' }}
+            style={{ left: `${markerPct}%`, color: markerColor, backgroundColor: 'rgb(var(--rgb-page))' }}
           >
             {formatPrice(current)}
           </div>
@@ -96,7 +96,7 @@ export function PriceAxis({
         />
         <div
           className="absolute top-0 w-0.5 h-full"
-          style={{ left: `${pos.entry}%`, backgroundColor: isClosed ? '#59616E' : '#EAEDF2' }}
+          style={{ left: `${pos.entry}%`, backgroundColor: isClosed ? 'var(--t2)' : 'var(--t1)' }}
         />
         {trailPct != null && (
           <div className="absolute top-0 w-0.5 h-full bg-accent" style={{ left: `${trailPct}%` }} />

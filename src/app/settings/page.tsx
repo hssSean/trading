@@ -2,6 +2,7 @@
 import { StrategySection } from '@/components/s3/StrategySection';
 import { Section as PaperSection } from '@/components/paper/ui';
 import { PageHeader } from '@/components/s3/ui';
+import { maskUrlSecret, maskValue } from '@/lib/maskSecret';
 import { useState, useEffect, useCallback } from 'react';
 import { useRouter } from 'next/navigation';
 import { useStore } from '@/store/useStore';
@@ -99,6 +100,7 @@ export default function SettingsPage() {
   };
 
   const [secret, setSecret]       = useState(webhookSecret);
+  const [showSecret, setShowSecret] = useState(false);   // 密鑰與含密鑰的網址預設遮住，按「顯示」才看得到
   const [appUrl, setAppUrl]         = useState('');
   const [copied, setCopied]         = useState(false);
   const [diagResult, setDiagResult] = useState<AnalyzeResult | null>(null);
@@ -361,7 +363,7 @@ export default function SettingsPage() {
             <button
               onClick={handleLogout}
               disabled={loggingOut}
-              className="px-4 min-h-[44px] border-2 border-down text-down font-black text-fs-body disabled:opacity-40 shrink-0"
+              className="px-4 min-h-[44px] rounded-ctl bg-down text-sel-fg font-black text-fs-body disabled:opacity-40 shrink-0"
             >
               {loggingOut ? '登出中…' : '登出'}
             </button>
@@ -412,11 +414,11 @@ export default function SettingsPage() {
               <button
                 onClick={enablePush}
                 disabled={pushStatus === 'loading'}
-                className="w-full py-3 rounded-full border border-accent/40 text-accent text-sm disabled:opacity-40"
+                className="w-full min-h-[44px] rounded-ctl bg-sel-bg text-sel-fg font-black text-fs-body disabled:opacity-40"
               >
                 {pushStatus === 'loading' ? (
                   <span className="flex items-center justify-center gap-2">
-                    <span className="w-4 h-4 border-2 border-accent border-t-transparent rounded-full animate-spin" />
+                    <span className="w-4 h-4 border-2 border-sel-fg border-t-transparent rounded-full animate-spin" />
                     啟用中…
                   </span>
                 ) : '啟用手機推播'}
@@ -435,7 +437,7 @@ export default function SettingsPage() {
               <button
                 onClick={sendTestPush}
                 disabled={pushTestStatus === 'loading'}
-                className="w-full py-2.5 rounded-full border border-accent/30 text-accent text-sm disabled:opacity-40"
+                className="w-full min-h-[44px] rounded-ctl bg-sel-bg text-sel-fg font-black text-fs-body disabled:opacity-40"
               >
                 {pushTestStatus === 'loading' ? '發送中…'
                   : pushTestStatus === 'ok'   ? '測試推播已送出'
@@ -447,7 +449,7 @@ export default function SettingsPage() {
               )}
               <button
                 onClick={disablePush}
-                className="w-full py-2.5 rounded-full bg-card-2 border border-white/[0.06] text-text-m text-sm"
+                className="w-full min-h-[44px] rounded-ctl bg-page text-t1 text-fs-body"
               >
                 關閉推播
               </button>
@@ -463,7 +465,7 @@ export default function SettingsPage() {
           <p className="text-text-m text-xs text-center leading-6">
             行情：Binance 正式站公開資料・下單：Binance testnet<br />
             策略：S3-A＋S3-B 真倉；S3-A／S3-B／S1／BR 模擬帳本、CTREND 週帳本<br />
-            <span className="text-down/70">本 App 僅供參考，不構成投資建議</span>
+            <span className="text-down">本 App 僅供參考，不構成投資建議</span>
           </p>
         </Section>
 
@@ -485,11 +487,13 @@ export default function SettingsPage() {
             <div className="flex-1">
               <FormField
                 label="Webhook 密鑰（要和 Vercel 環境變數一致）"
+                type={showSecret ? 'text' : 'password'}
                 value={secret}
                 onChange={setSecret}
                 placeholder="WEBHOOK_SECRET"
               />
             </div>
+            <button onClick={() => setShowSecret(v => !v)} aria-pressed={showSecret} className="bg-page text-t1 px-4 min-h-[44px] rounded-ctl text-fs-body shrink-0">{showSecret ? '隱藏' : '顯示'}</button>
             <button onClick={saveWebhookSecret} className="btn-primary px-4 py-2.5 rounded-ctl text-sm shrink-0">存</button>
           </div>
 
@@ -498,10 +502,10 @@ export default function SettingsPage() {
             <span className="text-accent">cron-job.org</span>（免費）：
           </p>
           <div className="bg-card-2 rounded-ctl p-3 mb-2">
-            <p className="text-text-s text-xs font-mono break-all leading-5 num">{monitorUrl || '請先部署到 Vercel'}</p>
+            <p className="text-text-s text-xs font-mono break-all leading-5 num">{monitorUrl ? (showSecret ? monitorUrl : maskUrlSecret(monitorUrl)) : '請先部署到 Vercel'}</p>
           </div>
           {appUrl && (
-            <button onClick={copyUrl} className="w-full py-2.5 rounded-full bg-card-2 border border-white/[0.06] text-sm text-text-s mb-3">
+            <button onClick={copyUrl} className="w-full min-h-[44px] rounded-ctl bg-page text-t1 text-fs-body mb-3">
               {copied ? '已複製' : '複製 URL'}
             </button>
           )}
@@ -510,7 +514,7 @@ export default function SettingsPage() {
           <button
             onClick={runDiag}
             disabled={diagLoading}
-            className="w-full py-2.5 rounded-full border border-up/30 text-up text-sm mb-3"
+            className="w-full min-h-[44px] rounded-ctl bg-sel-bg text-sel-fg font-black text-fs-body mb-3"
           >
             {diagLoading ? (
               <span className="flex items-center justify-center gap-2">
@@ -554,7 +558,7 @@ export default function SettingsPage() {
                   <button
                     onClick={ackDrawdown}
                     disabled={ackBusy}
-                    className="w-full py-2 rounded-full border border-amber/40 text-amber text-xs"
+                    className="w-full min-h-[44px] rounded-ctl bg-sel-bg text-sel-fg font-black text-fs-body disabled:opacity-40"
                   >
                     {ackBusy ? '確認中…' : '我已檢查過策略，解除回撤停機'}
                   </button>
@@ -599,7 +603,7 @@ export default function SettingsPage() {
           <div className="mt-3 border border-accent/20 rounded-ctl px-4 py-3">
             <p className="text-accent text-xs mb-1">Vercel 環境變數</p>
             <p className="text-text-s text-xs font-mono leading-6 num">
-              WEBHOOK_SECRET={secret || 'abc123'}<br />
+              WEBHOOK_SECRET={maskValue(secret || 'abc123', showSecret)}<br />
               CRON_SECRET=任意密碼<br />
               ANALYSIS_TIMEFRAMES=4h,1h<br />
               MIN_SCORE=5<br />
@@ -693,12 +697,12 @@ export default function SettingsPage() {
                 onClick={() => updateSettings({ minSignalStrength: value })}
                 className={`w-full text-left px-4 py-3 rounded-ctl border transition-all ${
                   settings.minSignalStrength === value
-                    ? 'border-accent text-accent'
-                    : 'border-white/[0.06] bg-card-2 text-text-s'
+                    ? 'bg-sel-bg text-sel-fg'
+                    : 'bg-page text-t1'
                 }`}
               >
                 <p className="text-sm">{label}</p>
-                <p className={`text-xs mt-0.5 ${settings.minSignalStrength === value ? 'text-accent/70' : 'text-text-m'}`}>{desc}</p>
+                <p className={`text-xs mt-0.5 ${settings.minSignalStrength === value ? 'text-sel-fg' : 'text-text-s'}`}>{desc}</p>
               </button>
             ))}
           </div>
@@ -754,7 +758,7 @@ export default function SettingsPage() {
                   </div>
                   <button
                     onClick={() => { if (confirm('確定移除 ' + coin.displayName + '？')) removeCoinPermanently(coin.symbol); }}
-                    className="text-down text-xs px-3 py-1.5 rounded-full border border-down/20"
+                    className="min-h-[44px] px-4 rounded-ctl bg-down text-sel-fg font-black text-fs-body"
                   >
                     移除
                   </button>
@@ -767,7 +771,7 @@ export default function SettingsPage() {
         <Section title="舊策略頁面與診斷">
           <div className="space-y-2">
             {([['/legacy', '舊首頁（自選幣與本地分析）'], ['/legacy/signals', '舊策略信號'], ['/legacy/trades', '舊策略交易紀錄'], ['/health-check', '績效體檢（上傳交易紀錄）']] as const).map(([href, label]) => (
-              <button key={href} onClick={() => router.push(href)} className="w-full py-3 rounded-full border border-white/[0.08] text-text-s text-sm">
+              <button key={href} onClick={() => router.push(href)} className="w-full min-h-[44px] rounded-ctl bg-page text-t1 text-fs-body mb-2">
                 {label}
               </button>
             ))}

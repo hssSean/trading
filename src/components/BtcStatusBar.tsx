@@ -12,9 +12,9 @@ interface Scan {
 }
 
 const BTC: Record<string, { label: string; hint: string; color: string }> = {
-  bullish: { label: 'BTC 偏多', hint: '順勢做多 · 山寨空暫停', color: '#0ECB81' },
-  bearish: { label: 'BTC 偏空', hint: '順勢做空 · 山寨多暫停', color: '#F6465D' },
-  chaotic: { label: 'BTC 混沌', hint: '降級 B 級輕倉 0.5%',    color: '#2DD4BF' },
+  bullish: { label: 'BTC 偏多', hint: '順勢做多 · 山寨空暫停', color: 'var(--up)' },
+  bearish: { label: 'BTC 偏空', hint: '順勢做空 · 山寨多暫停', color: 'var(--down)' },
+  chaotic: { label: 'BTC 混沌', hint: '降級 B 級輕倉 0.5%',    color: 'var(--t1)' },
 };
 
 // Thin edge-to-edge terminal status strip under the header. Reuses /api/scan-status
@@ -39,7 +39,7 @@ export function BtcStatusBar() {
 
   if (!scan) return null;
 
-  const info    = BTC[scan.btcRegime] ?? { label: `BTC ${scan.btcRegime}`, hint: '大盤中性', color: '#8A94A2' };
+  const info    = BTC[scan.btcRegime] ?? { label: `BTC ${scan.btcRegime}`, hint: '大盤中性', color: 'var(--t2)' };
   const blocked = !!scan.circuitBreaker || !!scan.drawdownHalt || !!scan.eventFilter;
 
   return (

@@ -40,3 +40,15 @@ describe('一句話', () => {
     expect(sgn(1.234, 2, 'U')).toBe('+1.23U'); expect(sgn(-0.5, 2, 'R')).toBe('−0.50R'); expect(sgn(-0.001, 2)).toBe('0.00');
   });
 });
+
+import { MASK, maskUrlSecret, maskValue } from '../src/lib/maskSecret';
+describe('設定頁：密鑰預設遮住', () => {
+  it('網址裡的 secret 整段遮住，其他部分照舊', () => {
+    expect(maskUrlSecret('https://x.app/api/analyze?secret=abc%20123')).toBe(`https://x.app/api/analyze?secret=${MASK}`);
+    expect(maskUrlSecret('https://x.app/api/analyze')).toBe('https://x.app/api/analyze');
+  });
+  it('按「顯示」才給原值', () => {
+    expect(maskValue('my-secret', false)).toBe(MASK);
+    expect(maskValue('my-secret', true)).toBe('my-secret');
+  });
+});

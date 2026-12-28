@@ -28,12 +28,12 @@ export const color = (x: number | null | undefined) => (x == null || !Number.isF
 export const coin = (s: string) => s.replace(/USDT$/, '');
 export const EXIT_LABEL: Record<string, string> = { stop: '止損', breakeven: '保本', trail: '移動止損', ema: '跌破 EMA20', time: '持有到期' };
 
-/** 區塊：沒有框，只有一條細線（accent＝粗線） */
-export function Card({ children, accent = false, className = '' }: { children: ReactNode; accent?: boolean; className?: string }) {
-  return <section className={`${accent ? 'border-t-2 border-t1' : 'border-t border-hair'} pt-5 pb-6 ${className}`}>{children}</section>;
+/** 區塊：白卡片（圓角 14、沒有陰影和外框） */
+export function Card({ children, accent: _accent = false, className = '', grid = false }: { children: ReactNode; accent?: boolean; className?: string; grid?: boolean }) {
+  return <section className={`bg-card rounded-card p-4 mb-3 ${grid ? 'grid-paper' : ''} ${className}`}>{children}</section>;
 }
 
-/** 段標 23／900 */
+/** 段標 19／900 */
 export function CardTitle({ title, right }: { title: string; right?: ReactNode; icon?: ReactNode }) {
   return (
     <div className="flex items-baseline justify-between gap-3 mb-3">
@@ -71,11 +71,11 @@ export function Row({ left, sub, right, rc, onClick, tag }: { left: ReactNode; s
   return onClick ? <button onClick={onClick} className={cls}>{body}</button> : <div className={cls}>{body}</div>;
 }
 
-/** 多空：文字「多／空」加外框（不只靠顏色） */
+/** 多空：文字「做多／做空」加外框（不只靠顏色） */
 export function Side({ side }: { side: 1 | -1 | number | null | undefined }) {
   const short = side === -1;
   return (
-    <span className={`shrink-0 text-fs-note leading-5 px-1.5 border font-bold ${short ? 'text-down border-down' : 'text-up border-up'}`}>
+    <span className={`shrink-0 text-fs-note leading-5 px-1.5 border rounded font-bold ${short ? 'text-down border-down' : 'text-up border-up'}`}>
       {short ? '做空' : '做多'}
     </span>
   );
@@ -116,18 +116,18 @@ export const Empty = PaperEmpty;
 export const ErrorBox = PaperError;
 export function Loading(_: { cards?: number }) { return <PaperLoading />; }
 
-/** 每頁第一句：標題要用數字寫成白話句子；money 標示這頁是哪種錢 */
-export function PageHeader({ title, sub, back, right, money }: { title: ReactNode; sub?: ReactNode; back?: string; right?: ReactNode; money?: MoneyKind }) {
+/** 每頁第一句：用數字寫成的白話說明（頁名與哪種錢的標示在頁首） */
+export function PageHeader({ title, sub, back, right }: { title: ReactNode; sub?: ReactNode; back?: string; right?: ReactNode; money?: MoneyKind }) {
   return (
     <div>
-      {back && <div className="pt-3"><Link href={back} className="inline-flex items-center min-h-[44px] text-fs-body underline underline-offset-4">← 返回</Link></div>}
-      <Headline sub={sub} money={money}>{title}</Headline>
+      {back && <div><Link href={back} className="inline-flex items-center min-h-[44px] text-fs-body underline underline-offset-4">← 返回</Link></div>}
+      <Headline sub={sub}>{title}</Headline>
       {right && <div className="pb-3">{right}</div>}
     </div>
   );
 }
 
-/** 文字分頁：選取＝白字加底線 */
+/** 篩選：選到的黑底白字 */
 export function Seg<T extends string>({ value, options, onChange }: { value: T; options: [T, string][]; onChange: (v: T) => void }) {
   return <Tabs value={value} options={options} onChange={onChange} />;
 }

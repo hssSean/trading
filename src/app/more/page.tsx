@@ -61,13 +61,13 @@ export default function MorePage() {
         {ov.loading && !d && <Loading />}
         {ov.error && <ErrorBox text={ov.error} />}
         {d && today && (
-          <>
+          <div className="[&_section]:!bg-transparent [&_section]:!p-0 [&_section]:!mb-5 [&_section]:!rounded-none">
             <StatusStrip heartbeatAt={d.heartbeatAt} meta={d.meta} now={now} />
             <TodayCard today={today} now={now} btcExt={d.snapshot?.btcExt?.[String(today.X - 86_400_000)] ?? null} />
             <LiveAccountCard meta={d.meta} />
             <h3 className="font-black text-fs-body-lg mt-4 mb-1">持倉（{nPos}）</h3>
             {nPos === 0 ? <Empty text="目前沒有持倉。" /> : d.positions.map(p => <LivePositionCard key={p.symbol} p={p} />)}
-          </>
+          </div>
         )}
         <p className="mt-3"><Link href="/trades" className="underline underline-offset-4 text-fs-body">看測試網的每一筆單 ›</Link></p>
       </Section>

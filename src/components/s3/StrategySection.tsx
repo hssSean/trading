@@ -16,10 +16,10 @@ export function StrategySection() {
     ...LEG_KEYS.map(k => { const h = legMeta(meta, k).halted; return [`${LEGS[k].name} 狀態`, h ? `⛔ 已停用：${h}` : '正常', h ? 'text-down' : undefined] as [string, string, string?]; }),
   ];
   return (
-    <section className="border-t-2 border-t1 pt-5 pb-6">
+    <section className="bg-card rounded-card p-4 mb-3">
       <div className="flex flex-wrap items-baseline justify-between gap-2 mb-3">
         <h2 className="text-fs-h2 font-black">測試網策略（S3-A＋S3-B）</h2>
-        <span className="text-fs-note leading-6 px-2 border border-t1">測試網，不是真錢</span>
+        <span className="text-fs-note leading-7 px-3 rounded-full border border-t1 whitespace-nowrap">測試網，不是真錢</span>
       </div>
       {error && <p className="text-down text-fs-body mb-2">⚠ {error}</p>}
       <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-fs-body num">

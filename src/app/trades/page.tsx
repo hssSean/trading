@@ -1,7 +1,8 @@
 'use client';
 // 交易：上方切「紙上／測試網」。紙上＝六個紙上帳本的單（含進場理由）；測試網＝S3-A＋S3-B 在幣安測試網下的單（不是真錢）。
 // 舊網址 /trades 不變；舊策略的交易紀錄在 /legacy/trades。
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
+import { useMoneyTag } from '@/store/useMoneyTag';
 import { useS3Api } from '@/lib/s3s1/useS3Api';
 import { usePriceStore } from '@/store/usePriceStore';
 import type { LiveClosed, TradesResp } from '@/lib/s3s1/apiTypes';
@@ -21,6 +22,9 @@ const KEYS = Object.keys(ACCTS) as AcctKey[];
 function PaperTrades() {
   const { data: d, error, loading } = useS3Api<PortfolioResp>('/api/s3/portfolio', 120_000);
   const prices = usePriceStore(s => s.prices);
+  const setExtra = usePriceStore(s => s.setExtraSymbols);
+  const openSyms = useMemo(() => (d ? Array.from(new Set(d.trades.filter(t => t.status === 'open').map(t => t.symbol))) : []), [d]);
+  useEffect(() => { setExtra(openSyms); }, [openSyms, setExtra]);
   const [f, setF] = useState<TradeFilter>({ acct: 'all', side: 'all', status: 'all' });
   const [limit, setLimit] = useState(30);
   const rows = useMemo(() => (d ? filterTrades(d.trades, f) : []), [d, f]);
@@ -29,12 +33,12 @@ function PaperTrades() {
   const set = (p: Partial<TradeFilter>) => { setF({ ...f, ...p }); setLimit(30); };
   return (
     <div>
-      <PageHeader money="paper" title={d ? `紙上共 ${d.trades.length} 筆單：${nOpen} 筆還在持倉，${d.trades.length - nOpen} 筆已平倉` : '讀取紙上單中…'}
+      <PageHeader title={d ? `紙上共 ${d.trades.length} 筆單：${nOpen} 筆還在持倉，${d.trades.length - nOpen} 筆已平倉` : '讀取紙上單中…'}
         sub="六個紙上帳本（S3-A、S3-B、S1、BR、SQ、DS）每一筆單；每一單的進場理由用當時真的存下來的數值。" />
       {loading && !d && <Loading />}
       {error && <ErrorBox text={error} />}
       {d && (
-        <Section title="紙上單" right={`${rows.length} 筆`} strong>
+        <Section title="紙上單" right={`${rows.length} 筆`}>
           <Tabs label="策略" value={f.acct} onChange={v => set({ acct: v })} options={[['all', '全部'], ...used.map(k => [k, STRATEGY_LABEL[k].split(' ')[0]] as [AcctKey, string])]} />
           <Tabs label="多空" value={f.side} onChange={v => set({ side: v })} options={[['all', '都看'], ['long', '做多'], ['short', '做空']]} />
           <Tabs label="狀態" value={f.status} onChange={v => set({ status: v })} options={[['all', '全部'], ['open', '持倉中'], ['done', '已平倉']]} />
@@ -68,7 +72,8 @@ function TestnetEntry({ p }: { p: LiveClosed | (LivePos & { exitAt?: undefined }
   const slip = slipBp(p);
   const sentence = `做多 ${coin(p.symbol)}，${fmtD(p.entryAt)} 進場，${done ? `${fmtD(d.exitAt)} 平倉` : '還沒平倉'}${p.partial ? '（已先平 1/3）' : ''}。`;
   return (
-    <Entry sentence={sentence} value={done ? fmtR(d.R) : '持倉中'} valueClass={done ? tone(d.R) : ''}>
+    <Entry side={1} title={coin(p.symbol)} sub={`S3 測試網${done ? '' : '・持倉中'}`} value={done ? fmtR(d.R) : '持倉中'} value2={done ? `${gl(d.netPnl)} ${sgn(d.netPnl, 2, 'U')}` : undefined} valueClass={done ? tone(d.R) : ''}>
+      <p className="mb-2 font-bold">{sentence}</p>
       {done && <p className="mb-1"><b className={tone(d.netPnl)}>{gl(d.netPnl)} {sgn(d.netPnl, 2, 'U')}</b>，手續費 {d.fee.toFixed(2)}U，資金費 {fmtU(d.fundingFee)}。</p>}
       <KV items={[
         ['進場價', fmtPx(p.entry)], ...(done ? [['出場價', fmtPx(d.exitAvg)] as [string, string]] : []),
@@ -120,7 +125,7 @@ function TestnetTrades() {
   const n = data ? data.open.length + data.done.length : 0;
   return (
     <div>
-      <PageHeader money="testnet" title={data ? `測試網共 ${n} 筆單：已結束 ${data.done.length} 筆，持倉 ${data.open.length} 筆` : '讀取測試網的單中…'}
+      <PageHeader title={data ? `測試網共 ${n} 筆單：已結束 ${data.done.length} 筆，持倉 ${data.open.length} 筆` : '讀取測試網的單中…'}
         sub="S3-A＋S3-B 在幣安測試網下的單（同一個帳戶、內部分帳）。測試網的錢不是真錢。" />
       {loading && !data && <Loading />}
       {error && <ErrorBox text={error} />}
@@ -148,11 +153,10 @@ function TestnetTrades() {
 
 export default function TradesPage() {
   const [tab, setTab] = useState<'paper' | 'testnet'>('paper');
+  useMoneyTag(tab === 'paper' ? 'paper' : 'testnet');
   return (
     <div>
-      <div className="pt-3 flex flex-wrap items-center gap-x-4">
-        <Tabs value={tab} onChange={setTab} options={[['paper', '紙上'], ['testnet', '測試網']]} label="這是哪種錢" />
-      </div>
+      <Tabs value={tab} onChange={setTab} options={[['paper', '紙上'], ['testnet', '測試網']]} label="這是哪種錢" />
       {tab === 'paper' ? <PaperTrades /> : <TestnetTrades />}
     </div>
   );

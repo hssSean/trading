@@ -10,8 +10,9 @@ import { BENCHMARKS } from '@/lib/s3s1/benchmarks';
 import { ledgerReview, researchList, type ResearchItem } from '@/lib/s3s1/researchView';
 import type { StatusResp } from '@/lib/s3s1/statusView';
 import { useMemo } from 'react';
+import { useMoneyTag } from '@/store/useMoneyTag';
 import { Empty, ErrorBox, EXIT_LABEL, PageHeader, Row, Side, Sparkline, Stats, coin, fmtD, fmtPct, fmtPx, fmtR, fmtT, Loading } from '@/components/s3/ui';
-import { Badge, StrategyBoardCard } from '@/components/s3/StatusCards';
+import { StrategyBoardCard } from '@/components/s3/StatusCards';
 import { strategyBoard } from '@/lib/s3s1/statusView';
 import { Note, Section, Tabs, gl } from '@/components/paper/ui';
 
@@ -27,18 +28,18 @@ function LedgerCard({ a, review }: { a: LedgerAcct; review?: StatusResp['review'
   return (
     <Section title={s.name} right={<>持倉 {s.open}・風險 {s.riskOpenPct.toFixed(0)}%</>}>
       <p className="flex flex-wrap items-center gap-2 mb-2">
-        <span className="text-fs-note leading-6 px-2 border border-dashed border-t1">紙上</span>
-        {rv && !a.retired && rv.label !== '紙上' && <span className="text-fs-note leading-6 px-2 border border-t1 font-bold">{rv.label}</span>}
+        {rv && !a.retired && rv.label !== '紙上' && <span className="text-fs-note leading-6 px-2 rounded-full bg-sel-bg text-sel-fg font-bold">{rv.label}</span>}
         {rv?.weaker && !a.retired && <span className="text-fs-note">有獲利但比回測弱（照跑、不停）</span>}
       </p>
       {a.retired && <p className="font-bold mb-2">⛔ 已淘汰（停開新倉，既有部位照規則出場，紀錄保留）：{a.retired}</p>}
       {s.halted && <p className="font-black text-down mb-2">⛔ 已停用：{s.halted}</p>}
       <Stats items={[
-        ['權益', `${s.equity.toFixed(1)}U`, s.equity - s.initial],
-        ['報酬', fmtPct(s.retPct), s.retPct],
-        ['已結束', `${s.trades}・勝 ${s.wins}`],
-        ['每筆淨', fmtR(s.avgR), s.avgR],
+        ['平均 R', fmtR(s.avgR), s.avgR],
+        ['加總 R', fmtR(s.sumR, 1), s.sumR],
+        ['單數', `${s.trades}（勝 ${s.wins}）`],
+        ['權益', `${s.equity.toFixed(1)}U（${fmtPct(s.retPct)}）`, s.equity - s.initial],
       ]} />
+      <VsBar paper={s.avgR} bench={b.perTradeR} />
       {curve.length >= 2 && (
         <div className="mt-3">
           <Sparkline values={curve} />
@@ -78,39 +79,28 @@ function LedgerCard({ a, review }: { a: LedgerAcct; review?: StatusResp['review'
   );
 }
 
-/** 紙上 vs 回測：同一張表，每一格「紙上／回測」 */
-function PaperVsBacktest({ data }: { data: LedgersResp }) {
-  return (
-    <Section title="紙上對回測" right="前向（紙上）對研究端回測基準">
-      <div className="overflow-x-auto">
-        <table className="w-full text-fs-note num border-collapse">
-          <thead>
-            <tr className="border-b-2 border-t1 text-left">
-              <th scope="col" className="py-2 pr-2 font-black">策略</th>
-              <th scope="col" className="py-2 px-1 font-black text-right">紙上筆數</th>
-              <th scope="col" className="py-2 px-1 font-black text-right">每筆 R<br />紙上</th>
-              <th scope="col" className="py-2 px-1 font-black text-right">每筆 R<br />回測</th>
-              <th scope="col" className="py-2 px-1 font-black text-right">最大回撤<br />紙上／回測</th>
-            </tr>
-          </thead>
-          <tbody>
-            {data.accounts.map(a => {
-              const s = a.summary, b = BENCHMARKS[s.key];
-              return (
-                <tr key={s.key} className="border-b border-hair align-top">
-                  <th scope="row" className="py-2 pr-2 text-left font-bold whitespace-nowrap">{s.key.toUpperCase().replace('S3A', 'S3-A').replace('S3B', 'S3-B')}</th>
-                  <td className="py-2 px-1 text-right">{s.trades}</td>
-                  <td className="py-2 px-1 text-right font-bold">{s.avgR == null ? '—' : `${gl(s.avgR)} ${fmtR(s.avgR)}`}</td>
-                  <td className="py-2 px-1 text-right text-text-s">{b.perTradeR}</td>
-                  <td className="py-2 px-1 text-right">{s.maxDdPct.toFixed(1)}%／<span className="text-text-s">{b.maxDd}</span></td>
-                </tr>
-              );
-            })}
-          </tbody>
-        </table>
+/** 紙上對回測的橫條：同一個尺度畫兩條——紙上每筆 R、回測每筆 R（回測基準字串裡的第二個數字＝2023 年後） */
+function VsBar({ paper, bench }: { paper: number | null; bench: string }) {
+  const nums = (bench.match(/[+−-]?\d+(?:\.\d+)?/g) ?? []).map(x => Number(x.replace('−', '-')));
+  const bt = nums.length >= 2 ? nums[1] : nums[0];
+  if (bt == null || !Number.isFinite(bt)) return null;
+  const mx = Math.max(Math.abs(bt), Math.abs(paper ?? 0), 0.05);
+  const row = (label: string, v: number | null, cls: string) => (
+    <div className="flex items-center gap-3 my-1">
+      <span className="w-[72px] shrink-0 text-fs-note text-text-s">{label}</span>
+      <div className="flex-1 h-3 rounded-full bg-page relative overflow-hidden">
+        {v != null && <div className={`absolute top-0 h-full ${cls}`} style={v >= 0 ? { left: '50%', width: `${(Math.abs(v) / mx) * 50}%` } : { right: '50%', width: `${(Math.abs(v) / mx) * 50}%` }} />}
+        <div className="absolute left-1/2 top-0 h-full w-[2px] bg-hair" />
       </div>
-      <Note className="mt-2">回測格子是研究端的歷史回測（扣成本）；紙上是上線後真的記帳的結果。筆數少的先別下結論。BR 少於 100 筆、其他少於 30 筆前只能參考。</Note>
-    </Section>
+      <span className="w-[76px] shrink-0 text-right num text-fs-note font-bold">{v == null ? '—' : fmtR(v)}</span>
+    </div>
+  );
+  return (
+    <div className="mt-3 pt-3 border-t border-hair">
+      <p className="text-fs-note text-text-s">紙上對回測（每筆 R，中間線＝0）</p>
+      {row('紙上', paper, paper != null && paper >= 0 ? 'bg-up' : 'bg-down')}
+      {row('回測', bt, 'bg-t2')}
+    </div>
   );
 }
 
@@ -118,7 +108,6 @@ function CtrendCard({ c, retired }: { c: CtrendSummary | null; retired?: string 
   const [open, setOpen] = useState(false);
   return (
     <Section title="CTREND 週帳本" right={c?.openWeek ? <>持倉週 {c.openWeek.slice(5)}</> : '前向驗證'}>
-      <p className="mb-2"><span className="text-fs-note leading-6 px-2 border border-dashed border-t1">紙上</span></p>
       {retired && <p className="font-bold mb-2">⛔ 已淘汰（等 EC2 停 ctrend.timer）：{retired}</p>}
       {!c ? (
         <Note>還沒跑過。EC2 安裝後每週一 09:30（台灣）記一筆：docs/EC2-ctrend.md</Note>
@@ -190,6 +179,7 @@ function ResearchCard({ data }: { data: LedgersResp }) {
 }
 
 export default function LedgersPage() {
+  useMoneyTag('paper');
   const { data, error, loading } = useS3Api<LedgersResp>('/api/s3/ledgers');
   const status = useS3Api<StatusResp>('/api/s3/status', 120_000);
   const rows = useMemo(() => (status.data ? strategyBoard(status.data) : []), [status.data]);
@@ -201,13 +191,12 @@ export default function LedgersPage() {
     : '讀取策略帳本中…';
   return (
     <div>
-      <PageHeader money="paper" title={headline}
+      <PageHeader title={headline}
         sub={data ? <>每個帳本起始 100 USDT・只記帳不下單。起點 S3 {fmtT(data.trackStart.s3)}／S1 {fmtT(data.trackStart.s1)}・最近記帳 S3 {fmtD(data.lastRun.s3)}／S1 {fmtT(data.lastRun.s1)}</> : 'S3 每天 09:05、S1 每 12 小時記帳'} />
       {status.error && <ErrorBox text={status.error} />}
       {status.data && <StrategyBoardCard rows={rows} pipelineAt={status.data.pipelineAt} />}
       {loading && !data && <Loading />}
       {error && <ErrorBox text={error} />}
-      {data && <PaperVsBacktest data={data} />}
       {data?.accounts.map(a => <LedgerCard key={a.summary.key} a={a} review={data.pipeline?.review} />)}
       {data && <CtrendCard c={data.ctrend ?? null} retired={data.ctrendRetired} />}
       {data && <ResearchCard data={data} />}

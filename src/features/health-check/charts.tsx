@@ -22,13 +22,13 @@ export function EquityCurveChart({ pnls }: EquityProps) {
   const path = cum.map((v, i) => `${i === 0 ? 'M' : 'L'}${sx(i).toFixed(1)},${sy(v).toFixed(1)}`).join(' ');
   const zeroY = sy(0);
   const final = cum[cum.length - 1];
-  const color = final >= 0 ? '#0ECB81' : '#F6465D';
+  const color = final >= 0 ? 'var(--up)' : 'var(--down)';
 
   return (
     <div className="bg-panel border border-hair rounded-md p-3">
       <p className="tlabel mb-2">權益曲線（累計損益）</p>
       <svg viewBox={`0 0 ${W} ${H}`} className="w-full h-auto">
-        <line x1={PAD} y1={zeroY} x2={W - PAD} y2={zeroY} stroke="#1B222B" strokeWidth="1" strokeDasharray="3 3" />
+        <line x1={PAD} y1={zeroY} x2={W - PAD} y2={zeroY} stroke="var(--hair)" strokeWidth="1" strokeDasharray="3 3" />
         <path d={path} fill="none" stroke={color} strokeWidth="1.5" />
       </svg>
       <p className={`text-right text-xs num ${final >= 0 ? 'text-up' : 'text-down'}`}>
@@ -75,7 +75,7 @@ export function PnlHistogram({ pnls }: EquityProps) {
               width={Math.max(bw - 2, 1)}
               height={h}
               rx="2"
-              fill={isWin ? '#0ECB81' : '#F6465D'}
+              fill={isWin ? 'var(--up)' : 'var(--down)'}
               opacity={c === 0 ? 0.12 : 0.75}
             />
           );

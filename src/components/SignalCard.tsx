@@ -74,8 +74,8 @@ export function SignalCard({ signal, onClick, compact }: Props) {
         <div
           className="w-8 h-8 shrink-0 rounded-full flex items-center justify-center text-fs-label font-medium"
           style={{
-            background: `${isLong ? '#1D9E75' : '#E24B4A'}24`,
-            color: isLong ? '#5DCAA5' : '#F09595',
+            background: `color-mix(in srgb, ${isLong ? 'var(--up)' : 'var(--down)'} 14%, transparent)`,
+            color: isLong ? 'var(--up)' : 'var(--down)',
           }}
         >
           {signal.symbol.replace('USDT', '').slice(0, 1)}
@@ -89,9 +89,9 @@ export function SignalCard({ signal, onClick, compact }: Props) {
           </div>
           <div className="text-fs-note text-text-s flex items-center gap-1.5 flex-wrap mt-0.5">
             <span>{signal.timeframe} · {isLong ? '做多' : '做空'}</span>
-            {isIntraday && <PillBadge label="日內" color="#2DD4BF" />}
-            {isLimit    && <PillBadge label="限價" color="#8A94A2" />}
-            {isHighVol  && <PillBadge label="高波動" color="#E6AF5A" />}
+            {isIntraday && <PillBadge label="日內" color="var(--t1)" />}
+            {isLimit    && <PillBadge label="限價" color="var(--t2)" />}
+            {isHighVol  && <PillBadge label="高波動" color="var(--t1)" />}
           </div>
         </div>
         <span className="flex items-baseline gap-1 shrink-0">

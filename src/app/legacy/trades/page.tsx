@@ -26,11 +26,11 @@ const RESULT_LABEL: Record<string, string> = {
 };
 
 const RESULT_COLOR: Record<string, string> = {
-  WIN_TP1:      '#0ECB81',
-  WIN_TP2:      '#00A040',
-  LOSS:         '#F6465D',
-  MANUAL_CLOSE: '#2DD4BF',
-  CANCELLED:    '#565E6B',
+  WIN_TP1:      'var(--up)',
+  WIN_TP2:      'var(--up)',
+  LOSS:         'var(--down)',
+  MANUAL_CLOSE: 'var(--t1)',
+  CANCELLED:    'var(--t2)',
 };
 
 // CSV 匯出用：route.ts 寫入的 close_reason 值 → 中文標籤。
@@ -271,7 +271,7 @@ const TradeRow = memo(function TradeRow({
       {selectMode && (
         <div
           className="absolute top-3.5 right-3.5 w-4 h-4 rounded-full border flex items-center justify-center"
-          style={{ borderColor: selected ? '#2DD4BF' : '#3A424E', background: selected ? '#2DD4BF' : 'transparent' }}
+          style={{ borderColor: selected ? 'var(--t1)' : 'var(--t2)', background: selected ? 'var(--t1)' : 'transparent' }}
         >
           {selected && <Check className="w-2.5 h-2.5 text-page" strokeWidth={3} />}
         </div>
@@ -283,8 +283,8 @@ const TradeRow = memo(function TradeRow({
           <div
             className="w-8 h-8 shrink-0 rounded-full flex items-center justify-center text-fs-label font-medium"
             style={{
-              background: `${trade.direction === 'LONG' ? '#1D9E75' : '#E24B4A'}24`,
-              color: trade.direction === 'LONG' ? '#5DCAA5' : '#F09595',
+              background: `color-mix(in srgb, ${trade.direction === 'LONG' ? 'var(--up)' : 'var(--down)'} 14%, transparent)`,
+              color: trade.direction === 'LONG' ? 'var(--up)' : 'var(--down)',
             }}
           >
             {trade.symbol.replace('USDT', '').slice(0, 1)}
@@ -302,17 +302,17 @@ const TradeRow = memo(function TradeRow({
         </div>
         <div className="flex items-center gap-2 shrink-0">
           {isWaiting ? (
-            <PillBadge label="等待進場" color="#E6AF5A" />
+            <PillBadge label="等待進場" color="var(--t1)" />
           ) : isUnconfirmed ? (
-            <PillBadge label="同步中" color="#565E6B" />
+            <PillBadge label="同步中" color="var(--t2)" />
           ) : isPending ? (
-            <PillBadge label={isTp1Hit ? 'TP1·等TP2' : '持倉中'} color="#5DCAA5" pulse={!isTp1Hit} />
+            <PillBadge label={isTp1Hit ? 'TP1·等TP2' : '持倉中'} color="var(--up)" pulse={!isTp1Hit} />
           ) : isWatchingTp2 ? (
-            <PillBadge label="TP1·等TP2" color="#5DCAA5" />
+            <PillBadge label="TP1·等TP2" color="var(--up)" />
           ) : (() => {
             const isManual = trade.result === 'MANUAL_CLOSE';
             const color = isManual
-              ? (isWin ? '#5DCAA5' : isLossTrade(trade) ? '#F09595' : '#2DD4BF')
+              ? (isWin ? 'var(--up)' : isLossTrade(trade) ? 'var(--down)' : 'var(--t1)')
               : RESULT_COLOR[trade.result!];
             // 2026-08-05：伺服器端的時間止損／到期平倉也是寫 result='MANUAL_CLOSE'，
             // 只看 result 會一律標成「手動平倉」，使用者因此以為是自己或某個 bug
@@ -591,7 +591,7 @@ const TradeRow = memo(function TradeRow({
               </summary>
               <div className="mt-1.5">
                 {trade.reasons.map((r, i) => (
-                  <p key={i} className="text-[#5A7A8A] text-fs-caption leading-[1.5]">› {r}</p>
+                  <p key={i} className="text-text-s text-fs-caption leading-[1.5]">› {r}</p>
                 ))}
               </div>
             </details>
@@ -1506,9 +1506,9 @@ export default function TradesPage() {
                         <div key={r.tf} className="flex items-center gap-2">
                           <span className="text-t1 text-fs-caption font-mono w-8 shrink-0">{r.tf}</span>
                           <div className="flex-1 h-3 bg-panel-2 rounded-full overflow-hidden">
-                            <div className="h-full rounded-full" style={{ width: `${r.wr}%`, background: r.wr >= 60 ? '#0ECB81' : r.wr >= 45 ? '#2DD4BF' : '#F6465D' }} />
+                            <div className="h-full rounded-full" style={{ width: `${r.wr}%`, background: r.wr >= 60 ? 'var(--up)' : r.wr >= 45 ? 'var(--t1)' : 'var(--down)' }} />
                           </div>
-                          <span className="text-fs-caption font-bold w-8 text-right shrink-0" style={{ color: r.wr >= 60 ? '#0ECB81' : r.wr >= 45 ? '#2DD4BF' : '#F6465D' }}>{r.wr}%</span>
+                          <span className="text-fs-caption font-bold w-8 text-right shrink-0" style={{ color: r.wr >= 60 ? 'var(--up)' : r.wr >= 45 ? 'var(--t1)' : 'var(--down)' }}>{r.wr}%</span>
                           <span className="text-dim text-fs-micro w-8 text-right shrink-0">{r.total}筆</span>
                           <span className={`text-fs-micro w-10 text-right shrink-0 ${r.avgPnl >= 0 ? 'text-up' : 'text-red-400'}`}>{r.avgPnl >= 0 ? '+' : ''}{r.avgPnl}%</span>
                         </div>
@@ -1526,9 +1526,9 @@ export default function TradesPage() {
                         <div key={r.label} className="flex items-center gap-2">
                           <span className="text-accent text-fs-caption font-mono w-12 shrink-0">{r.label}分</span>
                           <div className="flex-1 h-3 bg-panel-2 rounded-full overflow-hidden">
-                            <div className="h-full rounded-full" style={{ width: `${r.wr ?? 0}%`, background: (r.wr ?? 0) >= 60 ? '#0ECB81' : (r.wr ?? 0) >= 45 ? '#2DD4BF' : '#F6465D' }} />
+                            <div className="h-full rounded-full" style={{ width: `${r.wr ?? 0}%`, background: (r.wr ?? 0) >= 60 ? 'var(--up)' : (r.wr ?? 0) >= 45 ? 'var(--t1)' : 'var(--down)' }} />
                           </div>
-                          <span className="text-fs-caption font-bold w-8 text-right shrink-0" style={{ color: (r.wr ?? 0) >= 60 ? '#0ECB81' : (r.wr ?? 0) >= 45 ? '#2DD4BF' : '#F6465D' }}>{r.wr ?? '—'}%</span>
+                          <span className="text-fs-caption font-bold w-8 text-right shrink-0" style={{ color: (r.wr ?? 0) >= 60 ? 'var(--up)' : (r.wr ?? 0) >= 45 ? 'var(--t1)' : 'var(--down)' }}>{r.wr ?? '—'}%</span>
                           <span className="text-dim text-fs-micro w-8 text-right shrink-0">{r.total}筆</span>
                           {r.avgPnl !== null && (
                             <span className={`text-fs-micro w-10 text-right shrink-0 ${r.avgPnl >= 0 ? 'text-up' : 'text-red-400'}`}>{r.avgPnl >= 0 ? '+' : ''}{r.avgPnl}%</span>
@@ -1548,9 +1548,9 @@ export default function TradesPage() {
                         <div key={r.label} className="flex items-center gap-2">
                           <span className="text-sub text-fs-micro flex-1 truncate">{r.label}</span>
                           <div className="w-20 h-2.5 bg-panel-2 rounded-full overflow-hidden shrink-0">
-                            <div className="h-full rounded-full" style={{ width: `${r.wr}%`, background: r.wr >= 65 ? '#0ECB81' : r.wr >= 50 ? '#2DD4BF' : '#F6465D' }} />
+                            <div className="h-full rounded-full" style={{ width: `${r.wr}%`, background: r.wr >= 65 ? 'var(--up)' : r.wr >= 50 ? 'var(--t1)' : 'var(--down)' }} />
                           </div>
-                          <span className="text-fs-caption font-bold w-7 text-right shrink-0" style={{ color: r.wr >= 65 ? '#0ECB81' : r.wr >= 50 ? '#2DD4BF' : '#F6465D' }}>{r.wr}%</span>
+                          <span className="text-fs-caption font-bold w-7 text-right shrink-0" style={{ color: r.wr >= 65 ? 'var(--up)' : r.wr >= 50 ? 'var(--t1)' : 'var(--down)' }}>{r.wr}%</span>
                           <span className="text-dim text-fs-micro w-6 text-right shrink-0">{r.total}</span>
                         </div>
                       ))}
@@ -1623,7 +1623,7 @@ export default function TradesPage() {
           // 的框架跟設定頁一致（設定頁對單筆 >=5% 標「極高風險」）。
           const danger = plannedRisk >= 20;
           const warn = plannedRisk >= 10;
-          const color = danger ? '#F6465D' : warn ? '#C99A2E' : '#E8ECF1';
+          const color = danger ? 'var(--down)' : warn ? 'var(--t1)' : 'var(--t1)';
           return (
             <div className={`rounded-md px-3.5 py-2.5 mb-3 border flex items-center justify-between ${
               danger ? 'border-down/40' : warn ? 'border-amber/40' : 'border-hair'
@@ -1672,7 +1672,7 @@ export default function TradesPage() {
                   : 'bg-accent border-accent text-page'
                   : f === 'PROFIT'    ? 'border-up/25 text-up/70'
                   : f === 'LOSS_LIVE' ? 'border-down/25 text-down/70'
-                  : f === 'WAITING'   ? 'border-[#3A2F14] text-amber/70'
+                  : f === 'WAITING'   ? 'border-hair text-t1'
                   : 'border-hair text-faint'
               }`}>
               {f === 'PROFIT'    ? <LiveCountLabel trades={pending} dir="up"   fallback={label} />
@@ -1786,13 +1786,13 @@ export default function TradesPage() {
         {filtered.length === 0 ? (
           trades.length === 0 ? (
             <div className="flex flex-col items-center justify-center h-48 gap-2 text-center">
-              <p className="text-hair-strong text-2xl num">[ ]</p>
+              <p className="text-text-s text-2xl num">[ ]</p>
               <p className="text-sub font-medium">還沒有交易紀錄</p>
               <p className="text-faint text-sm">伺服器每 5 分鐘自動分析，達到強訊號時自動建立並即時推播</p>
             </div>
           ) : (
             <div className="flex flex-col items-center justify-center h-48 gap-2 text-center">
-              <p className="text-hair-strong text-2xl num">?</p>
+              <p className="text-text-s text-2xl num">?</p>
               <p className="text-sub font-medium">此分類目前沒有紀錄</p>
               <p className="text-faint text-sm num">
                 目前共 {closed.length} 已結束 · {pending.length} 持倉 · {waiting.length} 掛單
@@ -1879,9 +1879,9 @@ export default function TradesPage() {
                 在幣安上還開著，App 卻已標成 WIN_TP2，live-runner 因此停止管理
                 它。所以警告要在按下去之前就看得到，不能只靠 confirm。 */}
             {closeModal.executedOnExchange !== false && (
-              <div className="bg-[#2A1215] border border-down/40 rounded-xl px-3 py-2.5 mb-4">
+              <div className="bg-page border border-down rounded-xl px-3 py-2.5 mb-4">
                 <p className="text-down text-xs font-semibold mb-1">⚠ 這是交易所託管的測試網單</p>
-                <p className="text-[#C9A2A6] text-fs-note leading-relaxed">
+                <p className="text-t1 text-fs-note leading-relaxed">
                   這裡只更新 App 紀錄，<span className="font-semibold">不會平掉幣安上的部位</span>。
                   還沒在幣安平倉就記錄的話，那個部位會失去自動管理（不移動止損、不掛 TP1、
                   不時間止損）。<span className="font-semibold">請先在幣安平倉，再回來記錄。</span>
@@ -1901,8 +1901,8 @@ export default function TradesPage() {
             </div>
 
             {/* Actual entry correction — for limit orders that filled at a different price */}
-            <div className="bg-[#0D1020] border border-accent/15 rounded-xl px-3 py-2.5 mb-3">
-              <p className="text-[#6B5A20] text-fs-micro font-bold uppercase tracking-widest mb-1">實際成交進場價（限價單修正）</p>
+            <div className="bg-page rounded-xl px-3 py-2.5 mb-3">
+              <p className="text-text-s text-fs-micro font-bold uppercase tracking-widest mb-1">實際成交進場價（限價單修正）</p>
               <p className="text-dim text-fs-caption mb-2">
                 掛單設定價：<span className="text-t1 font-semibold">${closeModal ? fmtPrice(closeModal.entry) : ''}</span>
                 {' '}— 若實際成交價不同，請填入以下欄位
@@ -1948,10 +1948,10 @@ function EquityCurve({ data }: { data: number[] }) {
   const path = data.map((v, i) => `${i === 0 ? 'M' : 'L'}${sx(i).toFixed(1)},${sy(v).toFixed(1)}`).join(' ');
   const area = `${path} L${sx(data.length - 1).toFixed(1)},${zero} L${P},${zero}Z`;
   const last = data[data.length - 1];
-  const col  = last >= 0 ? '#0ECB81' : '#F6465D';
+  const col  = last >= 0 ? 'var(--up)' : 'var(--down)';
   return (
     <svg viewBox={`0 0 ${W} ${H}`} className="w-full" style={{ height: 72 }}>
-      <line x1={P} y1={zero} x2={W - P} y2={zero} stroke="#252535" strokeWidth="1" strokeDasharray="4,3" />
+      <line x1={P} y1={zero} x2={W - P} y2={zero} stroke="var(--hair)" strokeWidth="1" strokeDasharray="4,3" />
       <path d={area} fill={`${col}18`} />
       <path d={path} stroke={col} strokeWidth="2" fill="none" strokeLinejoin="round" />
       <circle cx={sx(data.length - 1)} cy={sy(last)} r="3.5" fill={col} />

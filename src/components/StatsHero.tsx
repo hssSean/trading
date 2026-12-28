@@ -22,7 +22,7 @@ interface Props {
   cleanCount: number;
 }
 
-const col  = (v: number | null) => (v == null ? '#E8ECF1' : v >= 0 ? '#0ECB81' : '#F6465D');
+const col  = (v: number | null) => (v == null ? 'var(--t1)' : v >= 0 ? 'var(--up)' : 'var(--down)');
 const sign = (v: number) => (v >= 0 ? '+' : '');
 
 function Spark({ data }: { data: number[] }) {
@@ -41,7 +41,7 @@ function Spark({ data }: { data: number[] }) {
   const up = (data[data.length - 1] ?? 0) >= 0;
   return (
     <svg width={W} height={H} className="shrink-0" aria-hidden="true">
-      <polyline points={pts} fill="none" stroke={up ? '#0ECB81' : '#F6465D'} strokeWidth="1.25" strokeLinecap="round" strokeLinejoin="round" />
+      <polyline points={pts} fill="none" stroke={up ? 'var(--up)' : 'var(--down)'} strokeWidth="1.25" strokeLinecap="round" strokeLinejoin="round" />
     </svg>
   );
 }
@@ -101,8 +101,8 @@ export function StatsHero({
 
       <div className="flex mt-3 pt-3 border-t border-white/[0.06] -mx-3.5">
         <Cell label="近 7 日" value={weekR == null ? '—' : `${sign(weekR)}${weekR.toFixed(1)}R`} color={col(weekR)} />
-        <Cell label="勝率" value={winRate == null ? '—' : `${winRate}%`} color="#E8ECF1" border />
-        <Cell label="每筆期望" value={ev == null ? '—' : `${ev >= 0 ? '+' : ''}${expectedValue}%`} color={ev == null ? '#E8ECF1' : ev >= 0 ? '#0ECB81' : '#F6465D'} border />
+        <Cell label="勝率" value={winRate == null ? '—' : `${winRate}%`} color="var(--t1)" border />
+        <Cell label="每筆期望" value={ev == null ? '—' : `${ev >= 0 ? '+' : ''}${expectedValue}%`} color={ev == null ? 'var(--t1)' : ev >= 0 ? 'var(--up)' : 'var(--down)'} border />
       </div>
     </div>
   );

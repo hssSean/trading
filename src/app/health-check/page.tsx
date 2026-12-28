@@ -396,14 +396,14 @@ export default function HealthCheckPage() {
 
               {/* 2. 核心指標卡 */}
               <div className="grid grid-cols-3 gap-1.5">
-                <MetricCard label="每筆期望值" value={signed(m.expectancy)} color={m.expectancy >= 0 ? '#0ECB81' : '#F6465D'} sub={`總損益 ${signed(m.totalPnl, 0)}`} />
+                <MetricCard label="每筆期望值" value={signed(m.expectancy)} color={m.expectancy >= 0 ? 'var(--up)' : 'var(--down)'} sub={`總損益 ${signed(m.totalPnl, 0)}`} />
                 <MetricCard label="勝率" value={pct1(m.winRate)} sub={`${m.wins}勝 ${m.losses}敗`} />
                 <MetricCard label="盈虧比" value={fmtRatio(m.payoffRatio)} sub={`平均賺${m.avgWin.toFixed(0)} 賠${m.avgLoss.toFixed(0)}`} />
                 <MetricCard label="獲利因子" value={fmtRatio(m.profitFactor)} sub="總獲利÷總虧損" />
                 <MetricCard
                   label="最大回撤"
                   value={m.drawdownPctReliable ? pct1(m.maxDrawdownPct) : '無法計算'}
-                  color={m.drawdownPctReliable && m.maxDrawdownPct > 0.5 ? '#F6465D' : undefined}
+                  color={m.drawdownPctReliable && m.maxDrawdownPct > 0.5 ? 'var(--down)' : undefined}
                   sub={`金額 ${m.maxDrawdown.toFixed(0)}`}
                 />
                 <MetricCard label="夏普 / 索提諾" value={`${fmtShort(m.sharpe)} / ${fmtShort(m.sortino)}`} sub="每筆口徑，非年化" />
@@ -570,7 +570,7 @@ function MetricCard({ label, value, sub, color }: { label: string; value: string
   return (
     <div className="bg-panel border border-hair rounded-md p-2.5 text-center">
       <p className="text-dim text-fs-micro mb-0.5">{label}</p>
-      <p className="text-sm num font-medium" style={{ color: color ?? '#E8ECF1' }}>{value}</p>
+      <p className="text-sm num font-medium" style={{ color: color ?? 'var(--t1)' }}>{value}</p>
       {sub && <p className="text-dim text-fs-nano mt-0.5">{sub}</p>}
     </div>
   );

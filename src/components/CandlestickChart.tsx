@@ -1,6 +1,7 @@
 'use client';
 
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { chartColors, isDarkMode } from '@/lib/chartTheme';
 import { Candle, TradingSignal, SRLevel, OrderBlock } from '@/types';
 import { ema as emaCalc } from '@/analysis/indicators';
 
@@ -21,6 +22,14 @@ export function CandlestickChart({
 }: Props) {
   const containerRef = useRef<HTMLDivElement>(null);
   const chartRef     = useRef<unknown>(null);
+  const [dark, setDark] = useState(false);   // 跟著系統淺色／深色重畫
+  useEffect(() => {
+    setDark(isDarkMode());
+    const mq = window.matchMedia('(prefers-color-scheme: dark)');
+    const on = () => setDark(mq.matches);
+    mq.addEventListener('change', on);
+    return () => mq.removeEventListener('change', on);
+  }, []);
 
   useEffect(() => {
     if (!containerRef.current || candles.length < 10) return;
@@ -38,22 +47,23 @@ export function CandlestickChart({
       chartRef.current = null;
 
       const el    = containerRef.current;
+      const C     = chartColors();
       const chart = createChart(el, {
         width:  el.clientWidth,
         height,
         layout: {
-          background: { type: ColorType.Solid, color: '#141922' },
-          textColor:  '#97A2B0',
+          background: { type: ColorType.Solid, color: C.bg },
+          textColor:  C.textS,
           fontSize:   13,
         },
         grid: {
-          vertLines: { color: '#1E252E' },
-          horzLines: { color: '#1E252E' },
+          vertLines: { color: C.grid },
+          horzLines: { color: C.grid },
         },
         crosshair:       { mode: CrosshairMode.Normal },
-        rightPriceScale: { borderColor: '#242C37', minimumWidth: 72 },
+        rightPriceScale: { borderColor: C.line, minimumWidth: 72 },
         timeScale: {
-          borderColor:    '#242C37',
+          borderColor:    C.line,
           timeVisible:    true,
           secondsVisible: false,
         },
@@ -64,11 +74,11 @@ export function CandlestickChart({
 
       // ── Candlestick series ────────────────────────────────────
       const cs = chart.addCandlestickSeries({
-        upColor:      '#0ECB81',
-        downColor:    '#F6465D',
+        upColor:      C.up,
+        downColor:    C.down,
         borderVisible: false,
-        wickUpColor:   '#0ECB81',
-        wickDownColor: '#F6465D',
+        wickUpColor:   C.up,
+        wickDownColor: C.down,
       });
       cs.setData(candles.map(c => ({
         time:  Math.floor(c.openTime / 1000) as any,
@@ -89,15 +99,15 @@ export function CandlestickChart({
           .map((c, i) => isNaN(vals[i]) ? null : { time: Math.floor(c.openTime / 1000) as any, value: vals[i] })
           .filter(Boolean) as any[];
 
-      chart.addLineSeries({ color: '#2DD4BF55', lineWidth: 1, priceLineVisible: false, lastValueVisible: false, crosshairMarkerVisible: false }).setData(toLine(e20));
-      chart.addLineSeries({ color: '#60A5FA55', lineWidth: 1, priceLineVisible: false, lastValueVisible: false, crosshairMarkerVisible: false }).setData(toLine(e50));
-      chart.addLineSeries({ color: '#A855F7',   lineWidth: 2, priceLineVisible: false, lastValueVisible: true,  crosshairMarkerVisible: false }).setData(toLine(e200));
+      chart.addLineSeries({ color: C.ema20, lineWidth: 1, priceLineVisible: false, lastValueVisible: false, crosshairMarkerVisible: false }).setData(toLine(e20));
+      chart.addLineSeries({ color: C.ema50, lineWidth: 1, priceLineVisible: false, lastValueVisible: false, crosshairMarkerVisible: false }).setData(toLine(e50));
+      chart.addLineSeries({ color: C.ema200, lineWidth: 2, priceLineVisible: false, lastValueVisible: true,  crosshairMarkerVisible: false }).setData(toLine(e200));
 
       // ── S/R price lines ───────────────────────────────────────
       srLevels.slice(0, 8).forEach(l => {
         cs.createPriceLine({
           price:            l.price,
-          color:            l.type === 'support' ? '#0ECB8175' : '#F6465D75',
+          color:            l.type === 'support' ? `${C.up}aa` : `${C.down}aa`,
           lineWidth:        1,
           lineStyle:        LineStyle.Dotted,
           axisLabelVisible: true,
@@ -107,7 +117,7 @@ export function CandlestickChart({
 
       // ── Order block zone boundaries ───────────────────────────
       orderBlocks.slice(0, 4).forEach(ob => {
-        const col = ob.type === 'bullish' ? '#0ECB81' : '#F6465D';
+        const col = ob.type === 'bullish' ? C.up : C.down;
         cs.createPriceLine({ price: ob.high, color: `${col}55`, lineWidth: 1, lineStyle: LineStyle.Solid,  axisLabelVisible: false, title: ob.type === 'bullish' ? 'OB▲' : '' });
         cs.createPriceLine({ price: ob.low,  color: `${col}33`, lineWidth: 1, lineStyle: LineStyle.Dashed, axisLabelVisible: false, title: ob.type === 'bearish' ? 'OB▼' : '' });
       });
@@ -115,12 +125,12 @@ export function CandlestickChart({
       // ── Best signal lines & arrow marker ─────────────────────
       if (signals.length > 0) {
         const sig = signals.reduce((a, b) => b.score > a.score ? b : a);
-        const col = sig.direction === 'LONG' ? '#3B82F6' : '#C084FC';
+        const col = sig.direction === 'LONG' ? C.long : C.short;
 
         cs.createPriceLine({ price: sig.entry,   color: col,       lineWidth: 2, lineStyle: LineStyle.Solid,  axisLabelVisible: true, title: '入場' });
-        cs.createPriceLine({ price: sig.stopLoss, color: '#F6465D', lineWidth: 1, lineStyle: LineStyle.Dotted, axisLabelVisible: true, title: 'SL'  });
-        if (sig.takeProfits[0]) cs.createPriceLine({ price: sig.takeProfits[0], color: '#0ECB81', lineWidth: 1, lineStyle: LineStyle.Dotted, axisLabelVisible: true, title: 'TP1' });
-        if (sig.takeProfits[1]) cs.createPriceLine({ price: sig.takeProfits[1], color: '#00A040', lineWidth: 1, lineStyle: LineStyle.Dotted, axisLabelVisible: true, title: 'TP2' });
+        cs.createPriceLine({ price: sig.stopLoss, color: C.down, lineWidth: 1, lineStyle: LineStyle.Dotted, axisLabelVisible: true, title: 'SL'  });
+        if (sig.takeProfits[0]) cs.createPriceLine({ price: sig.takeProfits[0], color: C.up, lineWidth: 1, lineStyle: LineStyle.Dotted, axisLabelVisible: true, title: 'TP1' });
+        if (sig.takeProfits[1]) cs.createPriceLine({ price: sig.takeProfits[1], color: C.up, lineWidth: 1, lineStyle: LineStyle.Dotted, axisLabelVisible: true, title: 'TP2' });
 
         cs.setMarkers([{
           time:     Math.floor(candles[candles.length - 1].openTime / 1000) as any,
@@ -149,9 +159,10 @@ export function CandlestickChart({
       (chartRef.current as any)?.remove();
       chartRef.current = null;
     };
-  }, [candles, signals, srLevels, orderBlocks, height]);
+  }, [candles, signals, srLevels, orderBlocks, height, dark]);
 
   if (candles.length === 0) return null;
+  const L = typeof window === 'undefined' ? null : chartColors();
 
   return (
     <div className="w-full">
@@ -159,18 +170,18 @@ export function CandlestickChart({
       {/* Legend */}
       <div className="flex flex-wrap gap-x-3 gap-y-0.5 pt-2 pb-1 px-3">
         {[
-          { color: '#2DD4BF', label: 'EMA20' },
-          { color: '#60A5FA', label: 'EMA50' },
-          { color: '#A855F7', label: 'EMA200' },
-          { color: '#0ECB81', label: '支撐', dot: true },
-          { color: '#F6465D', label: '阻力', dot: true },
-          { color: '#3B82F6', label: 'OB▲',  dot: true },
-          { color: '#F6465D', label: 'OB▼',  dot: true },
+          { color: L?.ema20 ?? '#0E7C7B', label: 'EMA20' },
+          { color: L?.ema50 ?? '#1D4ED8', label: 'EMA50' },
+          { color: L?.ema200 ?? '#7E22CE', label: 'EMA200' },
+          { color: 'var(--up)', label: '支撐', dot: true },
+          { color: 'var(--down)', label: '阻力', dot: true },
+          { color: 'var(--up)', label: 'OB▲',  dot: true },
+          { color: 'var(--down)', label: 'OB▼',  dot: true },
         ].map(({ color, label, dot }) => (
-          <span key={label} className="flex items-center gap-1 text-fs-micro text-text-m">
+          <span key={label} className="flex items-center gap-1.5 text-fs-note text-text-s">
             {dot
-              ? <span className="w-1.5 h-1.5 rounded-full" style={{ background: color }} />
-              : <span className="w-4 h-px"                 style={{ background: color }} />
+              ? <span className="w-2.5 h-2.5 rounded-full" style={{ background: color }} />
+              : <span className="w-5 h-[3px]"              style={{ background: color }} />
             }
             {label}
           </span>

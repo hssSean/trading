@@ -1,56 +1,60 @@
 /* 由 tools/design/gen-tokens.js 從 src/styles/tokens.json 產生，不要手改。 */
 :root {
-  color-scheme: dark;   /* 捲軸、表單控制項跟著深色 */
-  /* 顏色：RGB 三個通道，Tailwind 用 rgb(var(--rgb-名稱) / alpha)，所以 bg-up/35 這類透明度寫法都能用 */
-  --rgb-page: 21 25 26;   /* #15191A */
-  --rgb-panel: 28 33 34;   /* #1C2122 */
-  --rgb-panel-2: 28 33 34;   /* #1C2122 */
-  --rgb-hair: 44 52 53;   /* #2C3435 */
-  --rgb-hair-strong: 44 52 53;   /* #2C3435 */
-  --rgb-hair-2: 44 52 53;   /* #2C3435 */
-  --rgb-text-p: 233 238 237;   /* #E9EEED */
-  --rgb-text-s: 151 163 161;   /* #97A3A1 */
-  --rgb-text-m: 151 163 161;   /* #97A3A1 */
-  --rgb-t1: 233 238 237;   /* #E9EEED */
-  --rgb-t2: 151 163 161;   /* #97A3A1 */
-  --rgb-t3: 151 163 161;   /* #97A3A1 */
-  --rgb-faint: 151 163 161;   /* #97A3A1 */
-  --rgb-dim: 151 163 161;   /* #97A3A1 */
-  --rgb-sub: 151 163 161;   /* #97A3A1 */
-  --rgb-accent: 233 238 237;   /* #E9EEED */
-  --rgb-on-accent: 21 25 26;   /* #15191A */
-  --rgb-up: 62 207 142;   /* #3ECF8E */
-  --rgb-down: 255 123 114;   /* #FF7B72 */
-  --rgb-up-bg: 28 33 34;   /* #1C2122 */
-  --rgb-down-bg: 28 33 34;   /* #1C2122 */
-  --rgb-warn: 233 238 237;   /* #E9EEED */
-  --rgb-info: 233 238 237;   /* #E9EEED */
-  --rgb-amber: 233 238 237;   /* #E9EEED */
-  --rgb-amber-2: 233 238 237;   /* #E9EEED */
-  --rgb-gold: 233 238 237;   /* #E9EEED */
-  --rgb-gold-2: 233 238 237;   /* #E9EEED */
-  --rgb-link: 233 238 237;   /* #E9EEED */
-  --rgb-app: 21 25 26;   /* #15191A */
-  --rgb-surface: 28 33 34;   /* #1C2122 */
-  --rgb-surface-alt: 28 33 34;   /* #1C2122 */
-  --rgb-border: 44 52 53;   /* #2C3435 */
-  --rgb-border-strong: 44 52 53;   /* #2C3435 */
-  --rgb-c0: 21 25 26;   /* #15191A */
-  --rgb-c1: 28 33 34;   /* #1C2122 */
-  --rgb-c2: 28 33 34;   /* #1C2122 */
-  --rgb-c-line: 44 52 53;   /* #2C3435 */
-  --rgb-card-2: 28 33 34;   /* #1C2122 */
-  --rgb-card-2-alt: 28 33 34;   /* #1C2122 */
-  --rgb-navbar: 28 33 34;   /* #1C2122 */
-  --rgb-sheet: 28 33 34;   /* #1C2122 */
-  --rgb-green-300: 62 207 142;   /* #3ECF8E */
-  --rgb-green-400: 62 207 142;   /* #3ECF8E */
-  --rgb-green-500: 62 207 142;   /* #3ECF8E */
-  --rgb-green-600: 62 207 142;   /* #3ECF8E */
-  --rgb-red-300: 255 123 114;   /* #FF7B72 */
-  --rgb-red-400: 255 123 114;   /* #FF7B72 */
-  --rgb-red-500: 255 123 114;   /* #FF7B72 */
-  --rgb-red-600: 255 123 114;   /* #FF7B72 */
+  color-scheme: light dark;   /* 捲軸、表單控制項跟著系統 */
+  /* 顏色（淺色）：RGB 三個通道，Tailwind 用 rgb(var(--rgb-名稱) / alpha)，所以 bg-up/35 這類透明度寫法都能用 */
+  --rgb-page: 231 228 223;   /* #E7E4DF */
+  --rgb-app: 231 228 223;   /* #E7E4DF */
+  --rgb-c0: 231 228 223;   /* #E7E4DF */
+  --rgb-panel-2: 231 228 223;   /* #E7E4DF */
+  --rgb-surface-alt: 231 228 223;   /* #E7E4DF */
+  --rgb-panel: 255 255 255;   /* #FFFFFF */
+  --rgb-surface: 255 255 255;   /* #FFFFFF */
+  --rgb-c1: 255 255 255;   /* #FFFFFF */
+  --rgb-c2: 255 255 255;   /* #FFFFFF */
+  --rgb-card-2: 255 255 255;   /* #FFFFFF */
+  --rgb-card-2-alt: 255 255 255;   /* #FFFFFF */
+  --rgb-navbar: 255 255 255;   /* #FFFFFF */
+  --rgb-sheet: 255 255 255;   /* #FFFFFF */
+  --rgb-up-bg: 255 255 255;   /* #FFFFFF */
+  --rgb-down-bg: 255 255 255;   /* #FFFFFF */
+  --rgb-card: 255 255 255;   /* #FFFFFF */
+  --rgb-hair: 207 201 192;   /* #CFC9C0 */
+  --rgb-hair-strong: 207 201 192;   /* #CFC9C0 */
+  --rgb-hair-2: 207 201 192;   /* #CFC9C0 */
+  --rgb-border: 207 201 192;   /* #CFC9C0 */
+  --rgb-border-strong: 207 201 192;   /* #CFC9C0 */
+  --rgb-c-line: 207 201 192;   /* #CFC9C0 */
+  --rgb-text-p: 22 19 15;   /* #16130F */
+  --rgb-t1: 22 19 15;   /* #16130F */
+  --rgb-warn: 22 19 15;   /* #16130F */
+  --rgb-info: 22 19 15;   /* #16130F */
+  --rgb-amber: 22 19 15;   /* #16130F */
+  --rgb-amber-2: 22 19 15;   /* #16130F */
+  --rgb-gold: 22 19 15;   /* #16130F */
+  --rgb-gold-2: 22 19 15;   /* #16130F */
+  --rgb-link: 22 19 15;   /* #16130F */
+  --rgb-text-s: 92 86 78;   /* #5C564E */
+  --rgb-text-m: 92 86 78;   /* #5C564E */
+  --rgb-t2: 92 86 78;   /* #5C564E */
+  --rgb-t3: 92 86 78;   /* #5C564E */
+  --rgb-faint: 92 86 78;   /* #5C564E */
+  --rgb-dim: 92 86 78;   /* #5C564E */
+  --rgb-sub: 92 86 78;   /* #5C564E */
+  --rgb-accent: 22 19 15;   /* #16130F */
+  --rgb-sel-bg: 22 19 15;   /* #16130F */
+  --rgb-on-accent: 255 255 255;   /* #FFFFFF */
+  --rgb-sel-fg: 255 255 255;   /* #FFFFFF */
+  --rgb-grid: 239 235 228;   /* #EFEBE4 */
+  --rgb-up: 8 112 63;   /* #08703F */
+  --rgb-green-300: 8 112 63;   /* #08703F */
+  --rgb-green-400: 8 112 63;   /* #08703F */
+  --rgb-green-500: 8 112 63;   /* #08703F */
+  --rgb-green-600: 8 112 63;   /* #08703F */
+  --rgb-down: 181 47 23;   /* #B52F17 */
+  --rgb-red-300: 181 47 23;   /* #B52F17 */
+  --rgb-red-400: 181 47 23;   /* #B52F17 */
+  --rgb-red-500: 181 47 23;   /* #B52F17 */
+  --rgb-red-600: 181 47 23;   /* #B52F17 */
   --rgb-office-edge: 165 116 74;   /* #A5744A */
   --rgb-office-dark: 42 29 20;   /* #2A1D14 */
   --rgb-office-wood: 59 42 30;   /* #3B2A1E */
@@ -82,28 +86,137 @@
   --fs-body: 16px;
   --fs-body-lg: 17px;
   --fs-lead: 17px;
-  --fs-h3: 20px;
-  --fs-h2: 23px;
-  --fs-h1: 38px;
-  --fs-display-s: 29px;
-  --fs-display-m: 30px;
-  --fs-display-l: 38px;
+  --fs-h3: 17px;
+  --fs-h2: 19px;
+  --fs-h1: 26px;
+  --fs-display-s: 26px;
+  --fs-display-m: 26px;
+  --fs-display-l: 26px;
+  --fs-hero: clamp(54px, 9vw, 92px);
   /* 圓角 */
-  --radius-sm: 0;
-  --radius-base: 0;
-  --radius-md: 0;
-  --radius-lg: 0;
-  --radius-xl: 0;
-  --radius-2xl: 0;
-  --radius-3xl: 0;
-  --radius-ctl: 0;
-  --radius-card-lg: 0;
-  --radius-full: 0;
+  --radius-sm: 0.25rem;
+  --radius-base: 0.5rem;
+  --radius-md: 0.5rem;
+  --radius-lg: 0.625rem;
+  --radius-xl: 0.875rem;
+  --radius-2xl: 0.875rem;
+  --radius-3xl: 0.875rem;
+  --radius-full: 9999px;
+  --radius-ctl: 10px;
+  --radius-card-lg: 14px;
+  --radius-card: 14px;
 }
 
-/* 亮色模式：位置先留著，新風格定案後在這裡覆寫上面的 --rgb-* 與 --radius-*。
-   用法：<html data-theme="light">。目前沒有任何元素設這個屬性，所以不影響現有畫面。 */
-:root[data-theme='light'] {
-  color-scheme: light;
-  /* --rgb-page: 255 255 255; */
+/* 深色：跟著手機系統（prefers-color-scheme）；也可用 <html data-theme="dark|light"> 強制 */
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']) {
+    --rgb-page: 23 21 19;   /* #171513 */
+    --rgb-app: 23 21 19;   /* #171513 */
+    --rgb-c0: 23 21 19;   /* #171513 */
+    --rgb-panel-2: 23 21 19;   /* #171513 */
+    --rgb-surface-alt: 23 21 19;   /* #171513 */
+    --rgb-panel: 35 32 29;   /* #23201D */
+    --rgb-surface: 35 32 29;   /* #23201D */
+    --rgb-c1: 35 32 29;   /* #23201D */
+    --rgb-c2: 35 32 29;   /* #23201D */
+    --rgb-card-2: 35 32 29;   /* #23201D */
+    --rgb-card-2-alt: 35 32 29;   /* #23201D */
+    --rgb-navbar: 35 32 29;   /* #23201D */
+    --rgb-sheet: 35 32 29;   /* #23201D */
+    --rgb-up-bg: 35 32 29;   /* #23201D */
+    --rgb-down-bg: 35 32 29;   /* #23201D */
+    --rgb-card: 35 32 29;   /* #23201D */
+    --rgb-hair: 61 56 51;   /* #3D3833 */
+    --rgb-hair-strong: 61 56 51;   /* #3D3833 */
+    --rgb-hair-2: 61 56 51;   /* #3D3833 */
+    --rgb-border: 61 56 51;   /* #3D3833 */
+    --rgb-border-strong: 61 56 51;   /* #3D3833 */
+    --rgb-c-line: 61 56 51;   /* #3D3833 */
+    --rgb-text-p: 244 240 234;   /* #F4F0EA */
+    --rgb-t1: 244 240 234;   /* #F4F0EA */
+    --rgb-warn: 244 240 234;   /* #F4F0EA */
+    --rgb-info: 244 240 234;   /* #F4F0EA */
+    --rgb-amber: 244 240 234;   /* #F4F0EA */
+    --rgb-amber-2: 244 240 234;   /* #F4F0EA */
+    --rgb-gold: 244 240 234;   /* #F4F0EA */
+    --rgb-gold-2: 244 240 234;   /* #F4F0EA */
+    --rgb-link: 244 240 234;   /* #F4F0EA */
+    --rgb-text-s: 179 171 160;   /* #B3ABA0 */
+    --rgb-text-m: 179 171 160;   /* #B3ABA0 */
+    --rgb-t2: 179 171 160;   /* #B3ABA0 */
+    --rgb-t3: 179 171 160;   /* #B3ABA0 */
+    --rgb-faint: 179 171 160;   /* #B3ABA0 */
+    --rgb-dim: 179 171 160;   /* #B3ABA0 */
+    --rgb-sub: 179 171 160;   /* #B3ABA0 */
+    --rgb-accent: 244 240 234;   /* #F4F0EA */
+    --rgb-sel-bg: 244 240 234;   /* #F4F0EA */
+    --rgb-on-accent: 23 21 19;   /* #171513 */
+    --rgb-sel-fg: 23 21 19;   /* #171513 */
+    --rgb-grid: 45 41 37;   /* #2D2925 */
+    --rgb-up: 79 208 141;   /* #4FD08D */
+    --rgb-green-300: 79 208 141;   /* #4FD08D */
+    --rgb-green-400: 79 208 141;   /* #4FD08D */
+    --rgb-green-500: 79 208 141;   /* #4FD08D */
+    --rgb-green-600: 79 208 141;   /* #4FD08D */
+    --rgb-down: 255 138 112;   /* #FF8A70 */
+    --rgb-red-300: 255 138 112;   /* #FF8A70 */
+    --rgb-red-400: 255 138 112;   /* #FF8A70 */
+    --rgb-red-500: 255 138 112;   /* #FF8A70 */
+    --rgb-red-600: 255 138 112;   /* #FF8A70 */
+  }
+}
+:root[data-theme='dark'] {
+  --rgb-page: 23 21 19;   /* #171513 */
+  --rgb-app: 23 21 19;   /* #171513 */
+  --rgb-c0: 23 21 19;   /* #171513 */
+  --rgb-panel-2: 23 21 19;   /* #171513 */
+  --rgb-surface-alt: 23 21 19;   /* #171513 */
+  --rgb-panel: 35 32 29;   /* #23201D */
+  --rgb-surface: 35 32 29;   /* #23201D */
+  --rgb-c1: 35 32 29;   /* #23201D */
+  --rgb-c2: 35 32 29;   /* #23201D */
+  --rgb-card-2: 35 32 29;   /* #23201D */
+  --rgb-card-2-alt: 35 32 29;   /* #23201D */
+  --rgb-navbar: 35 32 29;   /* #23201D */
+  --rgb-sheet: 35 32 29;   /* #23201D */
+  --rgb-up-bg: 35 32 29;   /* #23201D */
+  --rgb-down-bg: 35 32 29;   /* #23201D */
+  --rgb-card: 35 32 29;   /* #23201D */
+  --rgb-hair: 61 56 51;   /* #3D3833 */
+  --rgb-hair-strong: 61 56 51;   /* #3D3833 */
+  --rgb-hair-2: 61 56 51;   /* #3D3833 */
+  --rgb-border: 61 56 51;   /* #3D3833 */
+  --rgb-border-strong: 61 56 51;   /* #3D3833 */
+  --rgb-c-line: 61 56 51;   /* #3D3833 */
+  --rgb-text-p: 244 240 234;   /* #F4F0EA */
+  --rgb-t1: 244 240 234;   /* #F4F0EA */
+  --rgb-warn: 244 240 234;   /* #F4F0EA */
+  --rgb-info: 244 240 234;   /* #F4F0EA */
+  --rgb-amber: 244 240 234;   /* #F4F0EA */
+  --rgb-amber-2: 244 240 234;   /* #F4F0EA */
+  --rgb-gold: 244 240 234;   /* #F4F0EA */
+  --rgb-gold-2: 244 240 234;   /* #F4F0EA */
+  --rgb-link: 244 240 234;   /* #F4F0EA */
+  --rgb-text-s: 179 171 160;   /* #B3ABA0 */
+  --rgb-text-m: 179 171 160;   /* #B3ABA0 */
+  --rgb-t2: 179 171 160;   /* #B3ABA0 */
+  --rgb-t3: 179 171 160;   /* #B3ABA0 */
+  --rgb-faint: 179 171 160;   /* #B3ABA0 */
+  --rgb-dim: 179 171 160;   /* #B3ABA0 */
+  --rgb-sub: 179 171 160;   /* #B3ABA0 */
+  --rgb-accent: 244 240 234;   /* #F4F0EA */
+  --rgb-sel-bg: 244 240 234;   /* #F4F0EA */
+  --rgb-on-accent: 23 21 19;   /* #171513 */
+  --rgb-sel-fg: 23 21 19;   /* #171513 */
+  --rgb-grid: 45 41 37;   /* #2D2925 */
+  --rgb-up: 79 208 141;   /* #4FD08D */
+  --rgb-green-300: 79 208 141;   /* #4FD08D */
+  --rgb-green-400: 79 208 141;   /* #4FD08D */
+  --rgb-green-500: 79 208 141;   /* #4FD08D */
+  --rgb-green-600: 79 208 141;   /* #4FD08D */
+  --rgb-down: 255 138 112;   /* #FF8A70 */
+  --rgb-red-300: 255 138 112;   /* #FF8A70 */
+  --rgb-red-400: 255 138 112;   /* #FF8A70 */
+  --rgb-red-500: 255 138 112;   /* #FF8A70 */
+  --rgb-red-600: 255 138 112;   /* #FF8A70 */
 }

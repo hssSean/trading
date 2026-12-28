@@ -86,7 +86,7 @@ export function calcAxisPositions(i: AxisInput): AxisPositions {
 // 值對應 globals.css 的設計 token（--down/--up/--accent），不另外發明色票。
 export const ZONE_COLOR: Record<PriceZone, string> = {
   below_stop:  'var(--down)',
-  below_entry: '#E6AF5A',
+  below_entry: 'var(--t2)',
   in_profit:   'var(--up)',
   past_tp1:    'var(--accent)',
   past_tp2:    'var(--accent)',

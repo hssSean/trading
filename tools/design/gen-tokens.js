@@ -9,8 +9,8 @@ function build() {
   const L = [];
   L.push('/* 由 tools/design/gen-tokens.js 從 src/styles/tokens.json 產生，不要手改。 */');
   L.push(':root {');
-  L.push('  color-scheme: dark;   /* 捲軸、表單控制項跟著深色 */');
-  L.push('  /* 顏色：RGB 三個通道，Tailwind 用 rgb(var(--rgb-名稱) / alpha)，所以 bg-up/35 這類透明度寫法都能用 */');
+  L.push('  color-scheme: light dark;   /* 捲軸、表單控制項跟著系統 */');
+  L.push('  /* 顏色（淺色）：RGB 三個通道，Tailwind 用 rgb(var(--rgb-名稱) / alpha)，所以 bg-up/35 這類透明度寫法都能用 */');
   for (const [k, v] of Object.entries(t.colors)) L.push(`  --rgb-${k}: ${rgb(v)};   /* ${v} */`);
   L.push('  /* 舊名稱（相容 globals.css 與內嵌樣式的 var(--up) 寫法） */');
   for (const [k, v] of Object.entries(t.aliases)) L.push(`  ${k}: rgb(var(--rgb-${v}));`);
@@ -20,11 +20,15 @@ function build() {
   for (const [k, v] of Object.entries(t.radius)) L.push(`  --radius-${k === 'DEFAULT' ? 'base' : k}: ${v};`);
   L.push('}');
   L.push('');
-  L.push('/* 亮色模式：位置先留著，新風格定案後在這裡覆寫上面的 --rgb-* 與 --radius-*。');
-  L.push('   用法：<html data-theme="light">。目前沒有任何元素設這個屬性，所以不影響現有畫面。 */');
-  L.push(":root[data-theme='light'] {");
-  L.push('  color-scheme: light;');
-  L.push('  /* --rgb-page: 255 255 255; */');
+  const darkVars = Object.entries(t.dark || {}).map(([k, v]) => `  --rgb-${k}: ${rgb(v)};   /* ${v} */`);
+  L.push('/* 深色：跟著手機系統（prefers-color-scheme）；也可用 <html data-theme="dark|light"> 強制 */');
+  L.push('@media (prefers-color-scheme: dark) {');
+  L.push("  :root:not([data-theme='light']) {");
+  L.push(...darkVars.map(x => '  ' + x));
+  L.push('  }');
+  L.push('}');
+  L.push(":root[data-theme='dark'] {");
+  L.push(...darkVars);
   L.push('}');
   return L.join('\n') + '\n';
 }

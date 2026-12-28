@@ -11,6 +11,7 @@ const PAGES = JSON.parse(fs.readFileSync(path.join(__dirname, 'pages.json'), 'ut
 const FIXED = '2026-12-28T14:00:00Z';
 const W = Number(process.argv[5] || 390);
 const SEG = 1700;
+const SCHEME = process.argv[6] || 'light';
 const CHROME = process.env.CHROME_PATH || 'C:/Program Files/Google/Chrome/Application/chrome.exe';
 
 const seedStore = {
@@ -41,7 +42,7 @@ function klines(interval, limit) {
   const log = [];
   for (const pg of PAGES) {
     if (ONLY.length && !ONLY.includes(pg.id)) continue;
-    const ctx = await b.newContext({ viewport: { width: W, height: SEG }, deviceScaleFactor: 1, locale: 'zh-TW', timezoneId: 'Asia/Taipei', serviceWorkers: 'block' });
+    const ctx = await b.newContext({ viewport: { width: W, height: SEG }, deviceScaleFactor: 1, colorScheme: SCHEME, locale: 'zh-TW', timezoneId: 'Asia/Taipei', serviceWorkers: 'block' });
     await ctx.addInitScript(({ auth, seed, store }) => {
       try {
         if (auth) {
@@ -99,7 +100,7 @@ function klines(interval, limit) {
         if (info.mode === 'el') await p.evaluate(y => { document.querySelector('[data-snap-scroll]').scrollTo(0, y); }, Math.min(i * info.step, Math.max(0, h - info.step)));
         else await p.evaluate(y => window.scrollTo(0, y), Math.min(i * SEG, Math.max(0, h - SEG)));
         await p.waitForTimeout(250);
-        const f = path.join(OUT, `${pg.id}-${W}-${i + 1}of${n}.png`);
+        const f = path.join(OUT, `${pg.id}-${W}-${SCHEME}-${i + 1}of${n}.png`);
         await p.screenshot({ path: f });
         files.push(path.basename(f));
       }
