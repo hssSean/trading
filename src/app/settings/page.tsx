@@ -1,5 +1,7 @@
 'use client';
 import { StrategySection } from '@/components/s3/StrategySection';
+import { Section as PaperSection } from '@/components/paper/ui';
+import { PageHeader } from '@/components/s3/ui';
 import { useState, useEffect, useCallback } from 'react';
 import { useRouter } from 'next/navigation';
 import { useStore } from '@/store/useStore';
@@ -341,27 +343,25 @@ export default function SettingsPage() {
   };
 
   return (
-    <div className="flex flex-col h-full">
-      <div className="px-4 pt-14 pb-3 safe-top border-b border-white/[0.06]">
-        <h1 className="text-text-p text-fs-lead font-medium tracking-[0.05em]">設定</h1>
-        <p className="text-text-m text-xs mt-0.5">策略狀態、推播、帳號</p>
-      </div>
+    <div>
+      <PageHeader title={`手機推播${pushStatus === 'enabled' ? '已開啟' : '未開啟'}，監控 ${coins.length} 個幣種，登入 1 個帳號`}
+        sub="設定：測試網策略、帳號、手機推播、帳戶資金、信號強度、分析間隔、監控幣種，以及舊策略的診斷。" back="/more" />
 
-      <div className="flex-1 overflow-y-auto px-4 pt-4 scroll-container space-y-4">
+      <div>
 
         <StrategySection />
 
         {/* Account */}
         <Section title="帳號">
-          <div className="flex items-center justify-between">
-            <div>
-              <p className="text-text-p text-sm font-medium">{userEmail || '載入中…'}</p>
-              <p className="text-text-m text-xs mt-0.5">已登入</p>
+          <div className="flex items-center justify-between gap-3">
+            <div className="min-w-0">
+              <p className="text-fs-body-lg font-bold break-all">{userEmail || '載入中…'}</p>
+              <p className="text-text-s text-fs-note">已登入</p>
             </div>
             <button
               onClick={handleLogout}
               disabled={loggingOut}
-              className="px-4 py-2 rounded-full border border-down/30 text-down text-sm disabled:opacity-40"
+              className="px-4 min-h-[44px] border-2 border-down text-down font-black text-fs-body disabled:opacity-40 shrink-0"
             >
               {loggingOut ? '登出中…' : '登出'}
             </button>
@@ -369,7 +369,7 @@ export default function SettingsPage() {
         </Section>
 
         {/* Web Push */}
-        <Section title="手機推播（Web Push）">
+        <Section title="手機推播（Web Push）" id="push">
           {pushStatus === 'unknown' && (
             <p className="text-text-m text-xs">偵測中…</p>
           )}
@@ -455,7 +455,7 @@ export default function SettingsPage() {
           )}
 
           <p className="text-text-m text-xs mt-3 leading-5">
-            S3 真倉的進場、止盈、加碼、移動止損、出場由 live-runner 當下推播；live-runner 停止或每日對帳不一致由伺服器推播
+            S3 測試網的進場、止盈、加碼、移動止損、出場由 live-runner 當下推播；live-runner 停止或每日對帳不一致由伺服器推播
           </p>
         </Section>
 
@@ -789,11 +789,6 @@ export default function SettingsPage() {
   );
 }
 
-function Section({ title, children }: { title: string; children: React.ReactNode }) {
-  return (
-    <div className="bg-card-2 border border-white/[0.06] rounded-xl p-3.5">
-      <h2 className="tlabel mb-4">{title}</h2>
-      {children}
-    </div>
-  );
+function Section({ title, children, id }: { title: string; children: React.ReactNode; id?: string }) {
+  return <PaperSection title={title} id={id}>{children}</PaperSection>;
 }

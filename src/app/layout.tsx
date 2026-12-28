@@ -1,10 +1,14 @@
 import type { Metadata, Viewport } from 'next';
 import '@/styles/tokens.css';
 import './globals.css';
-import { BottomNav } from '@/components/BottomNav';
+import { Noto_Serif_TC } from 'next/font/google';
+import { Chrome } from '@/components/paper/Chrome';
 import { StoreHydration } from '@/components/StoreHydration';
 import { PriceFeed } from '@/components/PriceFeed';
 import { VersionGate } from '@/components/VersionGate';
+
+// 報紙字型：Noto Serif TC 只載 400／700／900，備援 Songti TC
+const serif = Noto_Serif_TC({ weight: ['400', '700', '900'], display: 'swap', preload: false, variable: '--font-serif', fallback: ['Songti TC', 'serif'] });
 
 export const dynamic = 'force-dynamic';
 
@@ -24,7 +28,7 @@ export const viewport: Viewport = {
   initialScale: 1,
   maximumScale: 1,
   userScalable: false,
-  themeColor: '#0A0D11',
+  themeColor: '#15191A',
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
@@ -35,18 +39,15 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <meta name="apple-touch-fullscreen" content="yes" />
         <link rel="apple-touch-icon" href="/icon-192.png" />
       </head>
-      <body className="bg-page min-h-dvh" suppressHydrationWarning>
-        <div className="max-w-xl mx-auto flex flex-col min-h-dvh">
-          {/* 掛在 StoreHydration 外面：舊版偵測跟登入/資料載入無關，就算
-              store 還在同步或同步失敗也該能提示更新。 */}
-          <VersionGate />
-          <StoreHydration>
-            {/* Lives here, not in a page: price polling must survive navigation. */}
-            <PriceFeed />
-            <main className="flex-1 pb-20">{children}</main>
-            <BottomNav />
-          </StoreHydration>
-        </div>
+      <body className={`${serif.variable} bg-page min-h-dvh font-serif`} suppressHydrationWarning>
+        {/* 掛在 StoreHydration 外面：舊版偵測跟登入/資料載入無關，就算
+            store 還在同步或同步失敗也該能提示更新。 */}
+        <VersionGate />
+        <StoreHydration>
+          {/* Lives here, not in a page: price polling must survive navigation. */}
+          <PriceFeed />
+          <Chrome>{children}</Chrome>
+        </StoreHydration>
       </body>
     </html>
   );

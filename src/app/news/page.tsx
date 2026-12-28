@@ -19,23 +19,20 @@ export default function NewsPage() {
   const list = useMemo(() => (data ? filterNews(data.items, f) : []), [data, f]);
 
   return (
-    <div className="min-h-screen bg-page text-t1">
-      <PageHeader title="市場新聞" sub={data ? newsHeaderText(data.meta, now) : undefined} back="/" />
-      <div className="px-4 py-3 space-y-2.5 pb-24">
+    <div>
+      <PageHeader back="/more" title={data ? `最近有 ${data.items.length} 則中文加密新聞${f === 'all' ? '' : `（${f}：${list.length} 則）`}` : '讀取新聞中…'}
+        sub={data ? newsHeaderText(data.meta, now) : undefined} />
+      <Card accent>
         <Seg value={f} options={FILTERS} onChange={setF} />
         {loading && !data && <Loading />}
         {error && <ErrorBox text={error} />}
-        {data && (
-          <Card>
-            {list.length === 0
-              ? <Empty text={f === 'all' ? '還沒有新聞。抓取每 30 分鐘一次。' : '這個來源目前沒有新聞。'} />
-              : list.map((e) => (
-                <NewsRow key={e.id} e={e} now={now} open={open === e.id} onToggle={() => setOpen(open === e.id ? null : e.id)} />
-              ))}
-          </Card>
-        )}
-        <p className="text-faint text-fs-caption leading-4 px-1 pt-1">{DISCLAIMER}</p>
-      </div>
+        {data && (list.length === 0
+          ? <Empty text={f === 'all' ? '還沒有新聞。抓取每 30 分鐘一次。' : '這個來源目前沒有新聞。'} />
+          : list.map((e) => (
+            <NewsRow key={e.id} e={e} now={now} open={open === e.id} onToggle={() => setOpen(open === e.id ? null : e.id)} />
+          )))}
+      </Card>
+      <p className="text-text-s text-fs-note leading-[1.6] pt-2">{DISCLAIMER}</p>
     </div>
   );
 }

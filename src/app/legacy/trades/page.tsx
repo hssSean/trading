@@ -55,7 +55,7 @@ const CLOSE_REASON_LABEL: Record<string, string> = {
   // WIN_TP1/LOSS，反推不出詳細原因。2026-08-12 起 finalizeClosed 改用
   // deriveLiveCloseReason 細分（time_stop_*／stop_loss／trailing_stop／
   // tp2，見 tradeBridge.ts），這個值只留給該修復之前寫入的舊資料顯示用。
-  live_auto_sync:            '真倉自動同步（贏/輸粗分類，舊資料）',
+  live_auto_sync:            '測試網自動同步（贏/輸粗分類，舊資料）',
   // 2026-08-09：live-runner 下單前不知道 symbol 在交易所那端目前是不是
   // 真的能下單——實測 MMTUSDT 在 demo trading 撞到幣安 -4141（該交易對
   // 目前關閉），下單當下才會發現，不是我方邏輯能提前判斷的。
@@ -63,7 +63,7 @@ const CLOSE_REASON_LABEL: Record<string, string> = {
   // 2026-08-09：live-runner 送出的 LIMIT 進場單在交易所端自己消失（過期/
   // 被取消），查 getUserTrades 確認完全沒有任何成交紀錄——從未真的開過
   // 倉，不是「開倉後平倉」，跟 live_auto_sync 是不同情境。
-  live_entry_expired:        '真倉進場單過期未成交（真實從未開倉）',
+  live_entry_expired:        '測試網進場單過期未成交（真實從未開倉）',
 };
 const REGIME_LABEL: Record<string, string> = {
   trending: '趨勢', ranging: '盤整', transitional: '過渡',
@@ -1186,7 +1186,7 @@ export default function TradesPage() {
             // 的比對都不可能對得起來（模擬單的損益根本不存在於帳戶裡），
             // 使用者只會覺得「資料對不上」卻找不到原因。
             // exchange_entry_order_id 有值＝真的送過進場單到交易所。
-            r.exchange_entry_order_id != null ? '真倉' : '模擬',
+            r.exchange_entry_order_id != null ? '測試網' : '模擬',
             r.regime ? (REGIME_LABEL[r.regime as string] ?? r.regime) : '',
             r.confidence ?? '',
             r.funding_rate != null ? ((r.funding_rate as number) * 100).toFixed(4) : '',
@@ -1241,7 +1241,7 @@ export default function TradesPage() {
     // `!== false` 而不是 `=== true`：欄位讀不到（undefined）時也要擋，
     // 不知道就不能當成不是真倉。
     if (closeModal.executedOnExchange !== false && !window.confirm(
-      `⚠ 這是交易所託管的真倉。\n\n`
+      `⚠ 這是交易所託管的測試網單。\n\n`
       + `在這裡「手動記錄」**只會更新 App 的紀錄，不會平掉幣安上的部位**。\n\n`
       + `如果你還沒在幣安平倉，按下去會讓那個部位變成沒人管的孤兒`
       + `（不移動止損、不掛 TP1、不時間止損）。\n\n`
@@ -1309,12 +1309,12 @@ export default function TradesPage() {
   }, [selectedIds]);
 
   return (
-    <div className="flex flex-col h-full">
+    <div className="flex flex-col h-full -mx-4">
       {/* Header */}
-      <div className="px-3 pt-14 pb-2.5 safe-top border-b border-hair shrink-0">
+      <div className="px-3 pt-3 pb-2.5 safe-top border-b border-hair shrink-0">
         <div className="flex items-center mb-2.5">
           <div>
-            <h1 className="text-t1 text-fs-lead font-medium tracking-[0.05em]">交易紀錄 <span className="text-faint text-fs-note font-normal">（舊策略）</span></h1>
+            <h1 className="text-fs-h2 font-black leading-tight">舊策略：{closed.length} 筆已結束、{pending.length} 筆持倉</h1>
             <p className="text-faint text-fs-caption mt-0.5 num">
               {closed.length} 已結束 · {pending.length} 持倉
               {watchingTp2.length > 0 && <span className="text-up"> · {watchingTp2.length} 追蹤TP2</span>}
@@ -1880,7 +1880,7 @@ export default function TradesPage() {
                 它。所以警告要在按下去之前就看得到，不能只靠 confirm。 */}
             {closeModal.executedOnExchange !== false && (
               <div className="bg-[#2A1215] border border-down/40 rounded-xl px-3 py-2.5 mb-4">
-                <p className="text-down text-xs font-semibold mb-1">⚠ 這是交易所託管的真倉</p>
+                <p className="text-down text-xs font-semibold mb-1">⚠ 這是交易所託管的測試網單</p>
                 <p className="text-[#C9A2A6] text-fs-note leading-relaxed">
                   這裡只更新 App 紀錄，<span className="font-semibold">不會平掉幣安上的部位</span>。
                   還沒在幣安平倉就記錄的話，那個部位會失去自動管理（不移動止損、不掛 TP1、

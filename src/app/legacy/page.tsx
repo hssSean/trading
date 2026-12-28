@@ -290,16 +290,14 @@ export default function HomePage() {
   }, [coins, minStrength]);
 
   return (
-    <div className="flex flex-col h-full">
-      <div className="flex items-center px-3 pt-14 pb-2.5 safe-top border-b border-white/[0.06]">
+    <div className="flex flex-col h-full -mx-4">
+      <div className="flex flex-wrap items-center gap-y-2 px-3 pt-3 pb-2.5 safe-top border-b border-white/[0.06]">
         <div>
-          <h1 className="text-text-p text-fs-lead font-medium tracking-[0.05em]">幣種監控 <span className="text-text-m text-fs-note font-normal">（舊策略）</span></h1>
-          <p className="text-text-m text-fs-caption mt-0.5 num">
-            {coins.length} 監控 · {coins.filter((c) => c.signals.length > 0).length} 訊號
-          </p>
+          <h1 className="text-fs-h2 font-black leading-tight">舊策略：監控 {coins.length} 個幣種，{coins.filter((c) => c.signals.length > 0).length} 個有訊號</h1>
+          <p className="text-text-s text-fs-note mt-0.5">舊策略已停用，這頁只剩自選幣與本地分析（不下單）。</p>
         </div>
         <span className="flex-1" />
-        <div className="flex gap-1.5">
+        <div className="flex gap-1.5 whitespace-nowrap">
           <button
             onClick={() => loadTopCoins(false)}
             disabled={autoLoading || refreshing}

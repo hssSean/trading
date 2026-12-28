@@ -6,6 +6,10 @@ const nextConfig = {
   env: {
     NEXT_PUBLIC_BUILD_SHA: process.env.VERCEL_GIT_COMMIT_SHA ?? '',
   },
+  // 舊網址都要能用（推播、書籤）：資金頁併入總覽
+  async redirects() {
+    return [{ source: '/portfolio', destination: '/', permanent: false }];
+  },
   async headers() {
     return [
       {

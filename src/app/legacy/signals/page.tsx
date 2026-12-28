@@ -25,15 +25,13 @@ export default function SignalsPage() {
     allSignals.forEach((s) => !s.isRead && markSignalRead(s.id));
 
   return (
-    <div className="flex flex-col h-full">
+    <div className="flex flex-col h-full -mx-4">
       {/* ── Header ── */}
-      <div className="px-3 pt-14 pb-2.5 safe-top border-b border-hair">
+      <div className="px-3 pt-3 pb-2.5 safe-top border-b border-hair">
         <div className="flex items-center mb-2.5">
           <div>
-            <h1 className="text-t1 text-fs-lead font-medium tracking-[0.05em]">交易信號 <span className="text-faint text-fs-note font-normal">（舊策略）</span></h1>
-            <p className="text-faint text-fs-caption mt-0.5 num">
-              共 {allSignals.length} 筆{unread > 0 ? ` · ${unread} 個未讀` : ''}
-            </p>
+            <h1 className="text-fs-h2 font-black leading-tight">舊策略共 {allSignals.length} 筆交易信號{unread > 0 ? `，${unread} 個未讀` : ''}</h1>
+            <p className="text-text-s text-fs-note mt-0.5">舊策略已停用，只留歷史紀錄。</p>
           </div>
           <span className="flex-1" />
           <div className="flex gap-1.5">

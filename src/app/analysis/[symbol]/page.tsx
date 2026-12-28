@@ -117,9 +117,9 @@ export default function AnalysisPage({ params }: { params: { symbol: string } })
   );
 
   return (
-    <div className="flex flex-col h-full">
+    <div className="flex flex-col h-full -mx-4">
       {/* ── Header ── */}
-      <div className="px-3 pt-14 pb-2 safe-top flex items-center gap-3 border-b border-white/[0.06]">
+      <div className="px-3 pt-3 pb-2 safe-top flex items-center gap-3 border-b border-white/[0.06]">
         <button
           onClick={() => router.back()}
           className="w-8 h-8 rounded-full border border-white/[0.08] flex items-center justify-center text-accent text-lg shrink-0"

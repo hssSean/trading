@@ -4,14 +4,14 @@ interface ToggleChipProps {
   onClick: () => void;
 }
 
+/** 文字選項：選取＝白字加底線（不用顏色底） */
 export function ToggleChip({ label, active, onClick }: ToggleChipProps) {
   return (
     <button
       type="button"
       onClick={onClick}
-      className={`text-fs-label px-3 py-1.5 rounded-full border transition-colors ${
-        active ? 'bg-accent/20 border-accent/40 text-accent' : 'border-white/[0.08] text-text-s'
-      }`}
+      aria-pressed={active}
+      className={`min-h-[44px] px-1.5 text-fs-body border-b-2 ${active ? 'border-t1 text-t1 font-black' : 'border-transparent text-text-s'}`}
     >
       {label}
     </button>

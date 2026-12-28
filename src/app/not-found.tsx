@@ -1,16 +1,11 @@
-import Link from 'next/link';
+import { Btn } from '@/components/paper/ui';
 
 export default function NotFound() {
   return (
-    <div className="min-h-dvh bg-page flex flex-col items-center justify-center px-8 text-center gap-6">
-      <div className="text-dim text-2xl num">[ ? ]</div>
-      <div>
-        <h2 className="text-t1 text-lg font-medium mb-2">頁面不存在</h2>
-        <p className="text-faint text-sm">找不到你要的頁面</p>
-      </div>
-      <Link href="/" className="btn-primary px-8 py-3 rounded inline-block">
-        回到首頁
-      </Link>
+    <div className="py-10">
+      <p className="text-fs-h1 font-black leading-[1.2]">找不到這一頁</p>
+      <p className="text-fs-body text-text-s mt-3 leading-[1.7]">網址可能打錯了，或這一頁已經搬家。舊的網址都還能用：資金頁併入總覽，策略頁在「策略」。</p>
+      <div className="mt-6"><Btn href="/">回到總覽</Btn></div>
     </div>
   );
 }

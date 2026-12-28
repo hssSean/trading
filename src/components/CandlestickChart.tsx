@@ -44,7 +44,7 @@ export function CandlestickChart({
         layout: {
           background: { type: ColorType.Solid, color: '#141922' },
           textColor:  '#97A2B0',
-          fontSize:   11,
+          fontSize:   13,
         },
         grid: {
           vertLines: { color: '#1E252E' },

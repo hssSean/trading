@@ -12,9 +12,30 @@
 html, body {
   background-color: var(--bg);
   color: var(--t1);
-  font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Segoe UI', Roboto, 'PingFang TC', 'Noto Sans TC', 'Microsoft JhengHei', sans-serif;
+  /* 報紙：Noto Serif TC（next/font 載入 400／700／900），備援 Songti TC */
+  font-family: var(--font-serif), 'Noto Serif TC', 'Songti TC', 'Source Han Serif TC', serif;
+  font-size: 16px;
+  line-height: 1.65;
+  font-variant-numeric: tabular-nums;
   -webkit-font-smoothing: antialiased;
   overscroll-behavior: none;
+}
+
+/* 觸控目標至少 44px 高；連結不加底線（選取才加） */
+button, select, summary { min-height: 44px; }
+input:not([type='checkbox']):not([type='radio']), select, textarea { min-height: 44px; font-size: 16px; }
+a { color: inherit; text-decoration: none; }
+:focus-visible { outline: 2px solid var(--t1); outline-offset: 2px; }
+::selection { background: var(--t1); color: var(--bg); }
+
+/* 舊頁面（舊策略、體檢、個幣分析、設定）裡原本的「底色＋四邊框」方塊：拿掉底色與左右邊線，只留上下細線＝報紙的分段線 */
+.paper-flat [class*='bg-c1'][class*='border'],
+.paper-flat [class*='bg-panel'][class*='border'],
+.paper-flat [class*='bg-card-2'][class*='border'],
+.paper-flat [class*='bg-surface'][class*='border'] {
+  background-color: transparent;
+  border-left-width: 0;
+  border-right-width: 0;
 }
 
 /* 數字：跟內文同一組無襯線字、等寬數字（2026-12-13：原本用 monospace，Windows 沒有 SF Mono 時退成襯線等寬字，跟中文不搭） */
@@ -40,42 +61,43 @@ html, body {
 .safe-top { padding-top: env(safe-area-inset-top, 0px); }
 
 @layer utilities {
-  /* Terminal panel — flat, sharp, hairline. */
+  /* 報紙：沒有卡片、圓角、陰影，用細線分段 */
   .card {
-    @apply bg-c1 border border-c-line rounded-2xl p-3.5;
+    @apply border-t border-hair pt-4 pb-5;
   }
   .card-hover {
-    @apply card active:bg-panel-2 transition-colors cursor-pointer;
+    @apply card active:opacity-70 cursor-pointer;
   }
-  /* Direction tags — sharp, outline, no glow tint */
+  /* 多空：文字加粗＋邊線，不只靠顏色（內容本身有「多／空」字樣） */
   .badge-long {
-    @apply text-up border border-up/35 px-1.5 py-0.5 rounded text-fs-note font-medium;
+    @apply text-up border border-up px-1.5 text-fs-note font-bold;
   }
   .badge-short {
-    @apply text-down border border-down/35 px-1.5 py-0.5 rounded text-fs-note font-medium;
+    @apply text-down border border-down px-1.5 text-fs-note font-bold;
   }
   .badge-tf {
-    @apply text-faint text-fs-note;
+    @apply text-text-s text-fs-note;
   }
+  /* 按鈕：方框、粗字，至少 44px 高 */
   .btn-primary {
-    @apply bg-accent text-on-accent font-medium rounded px-4 py-2 active:opacity-80 transition-opacity;
+    @apply border-2 border-t1 text-t1 font-black min-h-[44px] px-4 py-2 active:opacity-70;
   }
+  /* 文字分頁：選取＝白字加底線 */
   .chip {
-    @apply bg-panel border border-hair rounded px-3 py-1.5 text-sm text-text-s cursor-pointer;
+    @apply border-b-2 border-transparent text-text-s px-1.5 py-2 min-h-[44px] cursor-pointer;
   }
   .chip-active {
-    @apply border-accent text-accent font-medium;
+    @apply border-t1 text-t1 font-black;
   }
   .input-field {
-    @apply w-full bg-panel text-t1 rounded px-4 py-3 text-sm border border-hair focus:border-accent outline-none placeholder:text-faint transition-colors;
+    @apply w-full bg-transparent text-t1 px-1 py-3 text-base border-b border-hair-strong focus:border-t1 outline-none placeholder:text-text-s min-h-[44px];
   }
-  /* Terminal uppercase micro-label */
   .tlabel {
-    @apply text-faint text-fs-caption tracking-[0.08em];
+    @apply text-text-s text-fs-caption tracking-[0.04em];
   }
-  /* Card mount-in animation — Coinbase-calm redesign micro-interaction */
+  /* 進場動畫關掉：報紙不跳動 */
   .card-enter {
-    animation: card-enter .4s ease-out both;
+    animation: none;
   }
 }
 

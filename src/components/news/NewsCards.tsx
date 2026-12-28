@@ -7,17 +7,17 @@ import { Card, CardTitle } from '@/components/s3/ui';
 
 export function NewsRow({ e, now, open = false, onToggle }: { e: NewsItem; now: number; open?: boolean; onToggle?: () => void }) {
   return (
-    <div className="py-2 border-b border-panel-2 last:border-0">
-      <button onClick={onToggle} className="w-full text-left" disabled={!onToggle} aria-expanded={onToggle ? open : undefined}>
-        <span className="block text-t1 text-xs leading-5">{e.title}</span>
-        <span className="block text-faint text-fs-caption num">{e.source}・{ageText(now - e.publishedAt)}</span>
+    <div className="py-1 border-b border-hair last:border-0">
+      <button onClick={onToggle} className="w-full text-left py-2" disabled={!onToggle} aria-expanded={onToggle ? open : undefined}>
+        <span className="block text-t1 text-fs-body-lg font-bold leading-[1.5]">{e.title}</span>
+        <span className="block text-text-s text-fs-note num">{e.source}・{ageText(now - e.publishedAt)}</span>
       </button>
       {open && (
-        <div className="mt-1.5 ml-1 pl-2 border-l border-hair-2 space-y-1">
-          {e.summary && <p className="text-[#B4BCC8] text-fs-note leading-5">{e.summary}</p>}
+        <div className="pb-3 pl-3 border-l border-hair-strong space-y-1">
+          {e.summary && <p className="text-t1 text-fs-body leading-[1.7]">{e.summary}</p>}
           {/* 防禦：只有 http(s) 才渲染連結（擋 javascript:／data:） */}
           {/^https?:\/\//i.test(e.link) && (
-            <a href={e.link} target="_blank" rel="noopener noreferrer" className="text-accent text-fs-note">看原文 ›</a>
+            <a href={e.link} target="_blank" rel="noopener noreferrer" className="inline-flex items-center min-h-[44px] underline underline-offset-4 text-fs-body">看原文 ›</a>
           )}
         </div>
       )}
@@ -30,7 +30,7 @@ export function TodayNewsCard({ items, now }: { items: NewsItem[]; now: number }
   if (!picks.length) return null;
   return (
     <Card>
-      <CardTitle title="今日要聞" right={<Link href="/news" className="text-accent text-fs-note">全部 ›</Link>} />
+      <CardTitle title="今日要聞" right={<Link href="/news" className="underline underline-offset-4">全部 ›</Link>} />
       <div className="mt-1">{picks.map((e) => <NewsRow key={e.id} e={e} now={now} />)}</div>
     </Card>
   );

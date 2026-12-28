@@ -49,11 +49,11 @@ function OfficeInner() {
   const loading = !demo && ov.loading && sig.loading && led.loading;
 
   return (
-    <div className="min-h-screen bg-page text-t1" onPointerMove={onPointer} onPointerDown={onPointer}>
-      <PageHeader title="辦公室" sub={demo ? '假資料預覽（?demo=1）' : '每個座位是一個正在跑的模組・60 秒更新'} />
-      <div className="px-3 py-3 space-y-3 pb-20">
+    <div onPointerMove={onPointer} onPointerDown={onPointer}>
+      <PageHeader back="/more" title={`辦公室有 ${seats.length} 個座位，每個座位是一個正在跑的模組`} sub={demo ? '假資料預覽（?demo=1）' : '像素畫只是好看；數字與狀態都來自同一批資料，60 秒更新一次。'} />
+      <div className="py-3 space-y-3">
         {errors.length > 0 && <ErrorBox text={errors.join('；')} />}
-        {loading && <p className="text-faint text-xs text-center py-2">載入中…</p>}
+        {loading && <p className="text-text-s text-fs-body text-center py-2">載入中…</p>}
         <div className="rounded-xl p-3 border-2 border-[#4a301d]"
           style={{ background: 'repeating-linear-gradient(90deg,#5a3b26 0 22px,#4f3421 22px 24px), #5a3b26' }}>
           <div className="flex justify-center mb-3">

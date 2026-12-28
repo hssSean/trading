@@ -11,31 +11,34 @@ export function StrategySection() {
   const meta = data?.meta ?? {};
   const alive = data?.heartbeatAt != null && data.now - data.heartbeatAt < HEARTBEAT_STALE_MS;
   const rows: [string, string, string?][] = [
-    ['live-runner', data ? (alive ? '運作中' : `沒在跑${data.heartbeatAt ? `（最後 ${fmtT(data.heartbeatAt)}）` : ''}`) : '—', data ? (alive ? 'text-up' : 'text-down') : undefined],
-    ['模式', meta.mode === 'dry' ? 'DRY RUN（只印不下單）' : meta.mode === 'live' ? 'testnet 真下單' : '—', meta.mode === 'dry' ? 'text-gold' : undefined],
+    ['live-runner', data ? (alive ? '運作中' : `沒在跑${data.heartbeatAt ? `（最後 ${fmtT(data.heartbeatAt)}）` : ''}`) : '—', data ? (alive ? '' : 'text-down font-black') : undefined],
+    ['模式', meta.mode === 'dry' ? 'DRY RUN（只印不下單）' : meta.mode === 'live' ? '測試網下單中（不是真錢）' : '—'],
     ...LEG_KEYS.map(k => { const h = legMeta(meta, k).halted; return [`${LEGS[k].name} 狀態`, h ? `⛔ 已停用：${h}` : '正常', h ? 'text-down' : undefined] as [string, string, string?]; }),
   ];
   return (
-    <div className="bg-card-2 border border-accent/20 rounded-xl p-3.5">
-      <h2 className="tlabel mb-3">策略（S3-A＋S3-B 真倉）</h2>
-      {error && <p className="text-down text-xs mb-2">{error}</p>}
-      <div className="space-y-1.5 text-xs num">
-        {rows.map(([k, v, cls]) => (
-          <div key={k} className="flex justify-between gap-3"><span className="text-text-m">{k}</span><span className={cls ?? 'text-text-p'}>{v}</span></div>
-        ))}
+    <section className="border-t-2 border-t1 pt-5 pb-6">
+      <div className="flex flex-wrap items-baseline justify-between gap-2 mb-3">
+        <h2 className="text-fs-h2 font-black">測試網策略（S3-A＋S3-B）</h2>
+        <span className="text-fs-note leading-6 px-2 border border-t1">測試網，不是真錢</span>
       </div>
-      <ul className="text-text-m text-xs leading-5 mt-3 space-y-0.5 list-disc pl-4">
+      {error && <p className="text-down text-fs-body mb-2">⚠ {error}</p>}
+      <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-fs-body num">
+        {rows.map(([k, v, cls]) => (
+          <div key={k} className="contents"><dt className="text-text-s">{k}</dt><dd className={`text-right ${cls ?? ''}`}>{v}</dd></div>
+        ))}
+      </dl>
+      <ul className="text-fs-body leading-[1.7] mt-3 space-y-1 list-disc pl-5">
         <li>日線唐奇安 20 日突破＋分數 = 2 才做；只做多</li>
         <li>每天台灣 08:00–10:00 進場；持倉每 15 秒檢查</li>
         <li>S3-A：每筆 4%、風險加總 ≤ 20%；S3-B：每筆 3%、+1R 加碼一份</li>
-        <li>同一個 testnet 帳戶：同幣合併成一個部位、共用止損，出場依成交分帳</li>
+        <li>同一個測試網帳戶：同幣合併成一個部位、共用止損，出場依成交分帳</li>
         <li>+1R 平 1/3（加碼也在 +1R）後止損移到保本；之後用 10 日低點移動止損</li>
         <li>停用：S3-A 回撤 &gt; 35% 或連虧 7；S3-B 回撤 &gt; 40% 或連虧 15</li>
       </ul>
-      <p className="text-text-m text-fs-note leading-5 mt-3">
-        真下單／試跑切換在雲端機器的 live-runner：設 <span className="text-accent num">S3A_DRY_RUN=1</span> 只印不下單，拿掉後重啟恢復。
-        月報：<span className="text-accent num">npm run s3s1-report</span>。
+      <p className="text-text-s text-fs-note leading-[1.6] mt-3">
+        下單／試跑切換在雲端機器的 live-runner：設 <b className="text-t1 num">S3A_DRY_RUN=1</b> 只印不下單，拿掉後重啟恢復。
+        月報：<b className="text-t1 num">npm run s3s1-report</b>。
       </p>
-    </div>
+    </section>
   );
 }

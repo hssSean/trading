@@ -8,12 +8,8 @@
  {
   "id": "home",
   "url": "/",
-  "auth": true
- },
- {
-  "id": "portfolio",
-  "url": "/portfolio",
-  "auth": true
+  "auth": true,
+  "note": "總覽（原首頁＋原資金頁）"
  },
  {
   "id": "signals",
@@ -28,11 +24,6 @@
  {
   "id": "trades",
   "url": "/trades",
-  "auth": true
- },
- {
-  "id": "news",
-  "url": "/news",
   "auth": true
  },
  {
@@ -69,62 +60,84 @@
   "seed": true
  },
  {
-  "id": "analysis-btc",
-  "url": "/analysis/BTCUSDT",
-  "auth": true,
-  "seed": true
- },
- {
   "id": "not-found",
   "url": "/no-such-page",
   "auth": true
  },
  {
-  "id": "home-expanded",
+  "id": "portfolio-old-url",
+  "url": "/portfolio",
+  "auth": true,
+  "note": "舊網址 /portfolio 轉到 /"
+ },
+ {
+  "id": "home-trade-open",
   "url": "/",
   "auth": true,
   "actions": [
    {
-    "click": "S3 testnet 真倉（EC2）"
-   },
+    "click": "做空 TAO，12/26 進場，還沒平倉。",
+    "partial": true
+   }
+  ],
+  "note": "總覽：展開一筆持倉"
+ },
+ {
+  "id": "trades-testnet",
+  "url": "/trades",
+  "auth": true,
+  "actions": [
    {
-    "click": "DS 急跌反轉 24h",
+    "click": "測試網",
     "nth": 0
    }
   ],
-  "note": "首頁：展開 S3 testnet 真倉與第一個策略的理由"
+  "note": "交易：測試網分頁"
  },
  {
-  "id": "ledgers-tabs",
+  "id": "trades-filter",
+  "url": "/trades",
+  "auth": true,
+  "actions": [
+   {
+    "click": "BR",
+    "nth": 0
+   },
+   {
+    "click": "做空",
+    "nth": 0
+   },
+   {
+    "click": "已平倉",
+    "nth": 0
+   }
+  ],
+  "note": "交易：篩選 BR／做空／已平倉"
+ },
+ {
+  "id": "more",
+  "url": "/more",
+  "auth": true
+ },
+ {
+  "id": "ledgers-trades",
   "url": "/ledgers",
   "auth": true,
   "actions": [
    {
-    "click": "持倉與紀錄（33）",
-    "partial": true
+    "click": "持倉與紀錄（33）"
    },
    {
     "click": "回測基準",
-    "nth": 3
+    "nth": 0
    }
   ],
-  "note": "帳本：BR 持倉與紀錄、第 4 張卡的回測基準"
+  "note": "策略：展開帳本的持倉與回測基準"
  },
  {
-  "id": "portfolio-trade",
-  "url": "/portfolio",
-  "auth": true,
-  "actions": [
-   {
-    "click": "已平倉",
-    "nth": 0
-   },
-   {
-    "click": "BLESS",
-    "nth": 0
-   }
-  ],
-  "note": "資金：篩已平倉並展開一筆交易"
+  "id": "news",
+  "url": "/news",
+  "auth": true
  },
  {
   "id": "settings-legacy",
@@ -136,7 +149,7 @@
     "nth": 0
    }
   ],
-  "note": "設定：展開舊策略與診斷（含監控密鑰欄位、解除回撤停機）"
+  "note": "設定：展開舊策略與診斷"
  },
  {
   "id": "office-seat",
@@ -148,7 +161,7 @@
     "nth": 0
    }
   ],
-  "note": "辦公室：點座位的彈窗"
+  "note": "辦公室：座位彈窗"
  },
  {
   "id": "legacy-add-sheet",
@@ -161,6 +174,18 @@
     "nth": 0
    }
   ],
-  "note": "舊首頁：新增監控幣種底部彈窗"
+  "note": "舊首頁：新增監控幣種彈窗"
+ },
+ {
+  "id": "analysis-btc",
+  "url": "/analysis/BTCUSDT",
+  "auth": true,
+  "seed": true
+ },
+ {
+  "id": "error-page",
+  "url": "/api-not-a-page-error",
+  "auth": true,
+  "note": "錯誤頁（找不到）"
  }
 ]

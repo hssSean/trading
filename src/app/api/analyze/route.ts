@@ -128,13 +128,13 @@ async function checkLiveRunner(): Promise<Record<string, string>> {
         await sendWebPushToUser(u.id, {
           title: '⚠ live-runner 停止了',
           body: (mins === null ? '心跳查不到，' : `已 ${mins} 分鐘沒有心跳，`)
-            + 'S3 真倉的移動止損、加碼與進場目前沒人執行（交易所硬止損仍在）。請檢查 EC2。',
+            + 'S3 測試網的移動止損、加碼與進場目前沒人執行（交易所硬止損仍在）。請檢查 EC2。',
           tag: 'live-runner-down',
         });
         if (r && lastAlertAt !== undefined) await r.set(alertKey, now, { ex: 7 * 86_400 });
         console.error(`[runner] ⚠ ${u.id.slice(0, 8)} live-runner 停止，已推播告警`);
       } else if (alert.action === 'recovered') {
-        await sendWebPushToUser(u.id, { title: '✅ live-runner 恢復運作', body: '心跳已恢復，S3 真倉監控重新開始。', tag: 'live-runner-down' });
+        await sendWebPushToUser(u.id, { title: '✅ live-runner 恢復運作', body: '心跳已恢復，S3 測試網監控重新開始。', tag: 'live-runner-down' });
         if (r) await r.del(alertKey);
       }
     } catch (e) {
@@ -217,7 +217,7 @@ async function runS3S1Jobs(profileId: string): Promise<Record<string, unknown>> 
         if (decideCtrendAlert(cm, nowJ)) {
           await sendWebPushToUser(profileId, {
             title: '⚠ CTREND 週帳本停了',
-            body: `EC2 的 ctrend.timer 超過 9 天沒寫結果（最後持倉週 ${cm?.lastWeek ?? '—'}）。真倉不受影響；到 EC2 看 journalctl -u ctrend。`,
+            body: `EC2 的 ctrend.timer 超過 9 天沒寫結果（最後持倉週 ${cm?.lastWeek ?? '—'}）。測試網不受影響；到 EC2 看 journalctl -u ctrend。`,
             tag: 'ctrend-stale',
           });
         }
@@ -294,7 +294,7 @@ async function runAlertJobs(profileId: string): Promise<Record<string, unknown>>
           if (pipelineStale(st, nowJ)) {
             await sendWebPushToUser(profileId, {
               title: '⚠ 策略流程超過 9 天沒跑',
-              body: '研究端 pipeline（工作排程器「研究端新資料追蹤」）沒有新結果。帳本與真倉不受影響，但新策略與監控停了。',
+              body: '研究端 pipeline（工作排程器「研究端新資料追蹤」）沒有新結果。帳本與測試網不受影響，但新策略與監控停了。',
               tag: 'pipeline-stale',
             });
           }

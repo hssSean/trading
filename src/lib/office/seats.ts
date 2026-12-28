@@ -26,8 +26,8 @@ type Base = Pick<Seat, 'id' | 'label' | 'role' | 'href' | 'accessory'>;
 const BASE: Record<SeatId, Base> = {
   chief:  { id: 'chief',  label: 'CHIEF',  role: 'live-runner 主控', href: '/',        accessory: 'tie' },
   scan:   { id: 'scan',   label: 'SCAN',   role: '每日幣池快照',     href: '/signals', accessory: 'scope' },
-  s3a:    { id: 's3a',    label: 'S3-A',   role: 'S3-A 真倉',        href: '/',        accessory: 'badgeA' },
-  s3b:    { id: 's3b',    label: 'S3-B',   role: 'S3-B 真倉',        href: '/',        accessory: 'badgeB' },
+  s3a:    { id: 's3a',    label: 'S3-A',   role: 'S3-A 測試網',        href: '/',        accessory: 'badgeA' },
+  s3b:    { id: 's3b',    label: 'S3-B',   role: 'S3-B 測試網',        href: '/',        accessory: 'badgeB' },
   s1:     { id: 's1',     label: 'S1',     role: 'S1 12H 帳本',      href: '/ledgers', accessory: 'clock' },
   br:     { id: 'br',     label: 'BR',     role: 'BR 做空帳本',      href: '/ledgers', accessory: 'short' },
   ctrend: { id: 'ctrend', label: 'CTREND', role: 'CTREND 週帳本',    href: '/ledgers', accessory: 'calendar' },
@@ -41,7 +41,7 @@ function chief(ov: OverviewResp | null, now: number): Seat {
   const n = ov.positions.length;
   const details = [
     { k: '心跳', v: ov.heartbeatAt ? `${Math.round((now - ov.heartbeatAt) / 1000)} 秒前` : '沒有' },
-    { k: '模式', v: ov.meta.mode === 'dry' ? 'DRY RUN' : ov.meta.mode === 'live' ? 'testnet 真下單' : '未知' },
+    { k: '模式', v: ov.meta.mode === 'dry' ? 'DRY RUN' : ov.meta.mode === 'live' ? '測試網下單中（不是真錢）' : '未知' },
     { k: '持倉', v: `${n} 個` },
   ];
   if (!alive) return { ...BASE.chief, state: 'alert', bubble: '心跳斷了！', details };
@@ -126,7 +126,7 @@ function risk(ov: OverviewResp | null, led: LedgersResp | null, now: number): Se
   const blockedToday = ov ? todaySummary(ov.snapshot, ov.signals, now).blocked.length : 0;
   const blockedTotal = (led?.accounts ?? []).reduce((n, a) => n + Object.values(a.blocked).reduce((x, y) => x + y, 0), 0);
   const details = [
-    { k: '今天擋下（真倉）', v: `${blockedToday} 筆` },
+    { k: '今天擋下（測試網）', v: `${blockedToday} 筆` },
     { k: '帳本累計擋下', v: `${blockedTotal} 筆` },
     { k: '停用中', v: halts.length ? halts.join('；') : '無' },
   ];

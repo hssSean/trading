@@ -9,7 +9,8 @@ const OUT = process.argv[3] || 'shots';
 const ONLY = (process.argv[4] || '').split(',').filter(Boolean);
 const PAGES = JSON.parse(fs.readFileSync(path.join(__dirname, 'pages.json'), 'utf8'));
 const FIXED = '2026-12-28T14:00:00Z';
-const SEG = 1700, W = 390;
+const W = Number(process.argv[5] || 390);
+const SEG = 1700;
 const CHROME = process.env.CHROME_PATH || 'C:/Program Files/Google/Chrome/Application/chrome.exe';
 
 const seedStore = {
@@ -98,7 +99,7 @@ function klines(interval, limit) {
         if (info.mode === 'el') await p.evaluate(y => { document.querySelector('[data-snap-scroll]').scrollTo(0, y); }, Math.min(i * info.step, Math.max(0, h - info.step)));
         else await p.evaluate(y => window.scrollTo(0, y), Math.min(i * SEG, Math.max(0, h - SEG)));
         await p.waitForTimeout(250);
-        const f = path.join(OUT, `${pg.id}-${i + 1}of${n}.png`);
+        const f = path.join(OUT, `${pg.id}-${W}-${i + 1}of${n}.png`);
         await p.screenshot({ path: f });
         files.push(path.basename(f));
       }

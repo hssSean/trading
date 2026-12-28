@@ -17,9 +17,16 @@ const config: Config = {
         green: scale('green'),
         red: scale('red'),
       },
-      fontSize: Object.fromEntries(Object.keys(tokens.fontSizes).map(k => [k, `var(--${k})`])),
+      fontSize: {
+        ...Object.fromEntries(Object.keys(tokens.fontSizes).map(k => [k, `var(--${k})`])),
+        // 最小字 13px：Tailwind 內建的 xs／sm 也往上調（舊頁面用到的 text-xs、text-sm）
+        xs: ['13px', '1.6'], sm: ['15px', '1.6'], base: ['16px', '1.65'], lg: ['17px', '1.6'], xl: ['20px', '1.4'], '2xl': ['23px', '1.3'],
+      },
       borderRadius: Object.fromEntries(Object.keys(tokens.radius).map(k => [k, `var(--radius-${k === 'DEFAULT' ? 'base' : k})`])),
+      // 報紙版面：沒有陰影
+      boxShadow: { DEFAULT: 'none', sm: 'none', md: 'none', lg: 'none', xl: 'none', '2xl': 'none', inner: 'none' },
       fontFamily: {
+        serif: ['var(--font-serif)', 'Songti TC', 'serif'],
         mono: ['ui-monospace', 'SF Mono', 'JetBrains Mono', 'Menlo', 'monospace'],
       },
       screens: { xs: '360px' },

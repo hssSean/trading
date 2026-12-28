@@ -887,8 +887,8 @@ export function StoreHydration({ children }: { children: React.ReactNode }) {
   // Show spinner during init
   if (!mounted || !hasHydrated) {
     return (
-      <div className="min-h-dvh bg-page flex items-center justify-center">
-        <div className="w-8 h-8 border-2 border-accent border-t-transparent rounded-full animate-spin" />
+      <div className="min-h-dvh bg-page flex items-center justify-center" role="status" aria-live="polite">
+        <p className="text-fs-body text-text-s">讀取中…</p>
       </div>
     );
   }
@@ -896,8 +896,8 @@ export function StoreHydration({ children }: { children: React.ReactNode }) {
   // While checking auth, show blank (avoid flash)
   if (!authReady) {
     return (
-      <div className="min-h-dvh bg-page flex items-center justify-center">
-        <div className="w-8 h-8 border-2 border-accent border-t-transparent rounded-full animate-spin" />
+      <div className="min-h-dvh bg-page flex items-center justify-center" role="status" aria-live="polite">
+        <p className="text-fs-body text-text-s">讀取中…</p>
       </div>
     );
   }

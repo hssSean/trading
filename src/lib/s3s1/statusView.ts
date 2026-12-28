@@ -22,9 +22,9 @@ export interface StatusResp {
 /** App 裡跑過或在跑的策略（研究端 review 的 key → App 的帳本） */
 export const STRATEGIES: { key: string; reviewKey: string; retiredKey: string; name: string; where: string }[] = [
   { key: 'ds', reviewKey: 'ds@ledger', retiredKey: 'ds', name: 'DS 急跌反轉 24h', where: '模擬帳本' },
-  { key: 's3a', reviewKey: 's3a@ledger', retiredKey: 's3a', name: 'S3 唐奇安趨勢（A／B）', where: '模擬帳本＋testnet 真倉' },
-  { key: 's1', reviewKey: 's1@ledger', retiredKey: 's1', name: 'S1 12H Keltner', where: '模擬帳本＋testnet 試跑' },
-  { key: 'br', reviewKey: 'br@ledger', retiredKey: 'br', name: 'BR 空頭反彈做空', where: '模擬帳本＋testnet 試跑' },
+  { key: 's3a', reviewKey: 's3a@ledger', retiredKey: 's3a', name: 'S3 唐奇安趨勢（A／B）', where: '模擬帳本＋測試網（不是真錢）' },
+  { key: 's1', reviewKey: 's1@ledger', retiredKey: 's1', name: 'S1 12H Keltner', where: '模擬帳本＋測試網試跑' },
+  { key: 'br', reviewKey: 'br@ledger', retiredKey: 'br', name: 'BR 空頭反彈做空', where: '模擬帳本＋測試網試跑' },
   { key: 'sq', reviewKey: 'sq@ledger', retiredKey: 'sq', name: 'SQ 12H 壓縮突破', where: '模擬帳本' },
   { key: 'ctrend', reviewKey: 'ctrend', retiredKey: 'ctrend', name: 'CTREND 週帳本', where: 'EC2 週帳本' },
 ];

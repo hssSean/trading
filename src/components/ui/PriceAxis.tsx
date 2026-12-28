@@ -109,7 +109,7 @@ export function PriceAxis({
         )}
       </div>
 
-      <div className="relative h-[30px] mt-1.5 text-fs-caption num">
+      <div className="relative h-[56px] mt-1.5 text-fs-caption num leading-[1.3]">
         <div className="absolute left-0 top-0 text-down">
           {distToStopLabel ?? '止損'}
           <br /><span className="text-text-s">{formatPrice(stopLoss)}</span>

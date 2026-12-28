@@ -169,10 +169,10 @@ export default function HealthCheckPage() {
   }, [result]);
 
   return (
-    <div className="flex flex-col h-full">
+    <div className="flex flex-col h-full -mx-4">
       {/* Header */}
-      <div className="px-4 pt-14 pb-3 safe-top border-b border-hair shrink-0">
-        <h1 className="text-t1 text-fs-lead font-medium tracking-[0.05em]">績效體檢</h1>
+      <div className="px-4 pt-3 pb-3 safe-top border-b border-hair shrink-0">
+        <h1 className="text-fs-h2 font-black leading-tight">績效體檢：上傳交易紀錄，看獲利是優勢還是運氣</h1>
         <p className="text-faint text-xs mt-0.5">
           用統計學檢驗你的交易紀錄 — 是可重複的優勢，還是運氣與倖存者偏差
         </p>
