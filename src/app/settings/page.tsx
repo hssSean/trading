@@ -464,7 +464,7 @@ export default function SettingsPage() {
         <Section title="關於">
           <p className="text-text-m text-xs text-center leading-6">
             行情：Binance 正式站公開資料・下單：Binance testnet<br />
-            策略：S3-A＋S3-B 真倉；S3-A／S3-B／S1／BR 模擬帳本、CTREND 週帳本<br />
+            策略：S3-A＋S3-B 測試網；S3-A／S3-B／S1／BR 模擬帳本、CTREND 週帳本<br />
             <span className="text-down">本 App 僅供參考，不構成投資建議</span>
           </p>
         </Section>
