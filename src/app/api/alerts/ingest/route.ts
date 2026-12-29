@@ -3,7 +3,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getRedisOrNull } from '@/lib/apiAuth';
 import { checkGithubToken, ISSUER, type Jwk } from '@/lib/books/ghOidc';
-import { probe, readConfig, readList, readPrefs, readStatus, saveConfig, sendTest } from '@/lib/alerts/store';
+import { probe, readConfig, readList, readPrefs, readQuick, readStatus, saveConfig, sendTest } from '@/lib/alerts/store';
 import { watch } from '@/lib/alerts/health';
 import { liveDeps } from '@/lib/alerts/deps';
 import { sendWebPushToUser } from '@/lib/webpush';
@@ -30,16 +30,16 @@ export async function POST(req: NextRequest) {
   const op = (raw as { op?: unknown } | null)?.op, me = process.env.SUPABASE_PROFILE_ID;
   try {
     if (op === 'status') {
-      const [c, l, p, st, pr] = await Promise.all([readConfig(redis), readList(redis), readPrefs(redis), readStatus(redis), probe(redis)]), sent = l.filter(a => a.sentAt && !a.test);
-      return NextResponse.json({ ok: true, version: c?.version ?? null, rules: c?.rules.length ?? 0, push: p.push, status: st, probe: pr, alerts: l.length, sent: sent.length, lagMin: sent.slice(0, 5).map(a => Math.round((a.sentAt! - a.ts) / 6000) / 10), owner: !!me });
+      const [c, l, p, st, pr, qk] = await Promise.all([readConfig(redis), readList(redis), readPrefs(redis), readStatus(redis), probe(redis), readQuick(redis)]), sent = l.filter(a => a.sentAt && !a.test);
+      return NextResponse.json({ ok: true, version: c?.version ?? null, rules: c?.rules.length ?? 0, push: p.push, status: st, quick: qk, probe: pr, alerts: l.length, sent: sent.length, lagMin: sent.slice(0, 5).map(a => Math.round((a.sentAt! - a.ts) / 6000) / 10), owner: !!me });
     }
     if (op === 'watch') {
       if (!me) return NextResponse.json({ ok: false, reason: '沒有設定本人帳號' }, { status: 500 });
       return NextResponse.json({ ok: true, ...await watch(redis, Date.now(), async p => (await sendWebPushToUser(me, p)).some(x => x.ok)) });
     }
     if (op === 'export') {
-      const [l, p, st, c] = await Promise.all([readList(redis), readPrefs(redis), readStatus(redis), readConfig(redis)]);
-      return NextResponse.json({ ok: true, at: Date.now(), version: c?.version ?? null, prefs: { push: p.push, off: p.off, quiet: p.quiet }, status: st,
+      const [l, p, st, c, qk] = await Promise.all([readList(redis), readPrefs(redis), readStatus(redis), readConfig(redis), readQuick(redis)]);
+      return NextResponse.json({ ok: true, at: Date.now(), version: c?.version ?? null, prefs: { push: p.push, off: p.off, quiet: p.quiet }, status: st, quick: qk,
         alerts: l.filter(a => !a.test).map(({ chart: _c, why: _w, record: _r, odds: _o, mine, ...a }) => ({ ...a, mine: mine ? { ...mine, u: undefined } : undefined })) });
     }
     if (op === 'test') {

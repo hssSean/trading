@@ -41,7 +41,7 @@ export function tally(rs: (number | undefined)[]): { n: number; avg: number; sum
 }
 /** 勝率的寫法：賺賠大小一起寫，免得只看勝率 */
 export const oddsText = (o: Odds) => ({ win: `回測勝率 ${Math.round(o.win)}%`, size: `賺的單平均 +${o.avgWin.toFixed(1)}R，賠的單平均 −${Math.abs(o.avgLoss).toFixed(1)}R` });
-export const TF_TEXT: Record<string, string> = { '1h': '1 小時', '4h': '4 小時', '12h': '12 小時', '1d': '日線' };
+export const TF_TEXT: Record<string, string> = { '15m': '15 分鐘', '1h': '1 小時', '4h': '4 小時', '12h': '12 小時', '1d': '日線' };
 /** 顯示用價格：小數照大小給，不用科學記號 */
 export function fp(p: number | null | undefined): string {
   if (p == null || !Number.isFinite(p) || p <= 0) return '—';

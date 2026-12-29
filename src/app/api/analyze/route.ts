@@ -23,7 +23,7 @@ import { newsRedisFrom } from '@/lib/news/store';
 import { decideLiveRunnerHandoff } from '@/lib/liveRunnerHandoff';
 import { decideRunnerAlert } from '@/lib/liveRunnerAlert';
 import { requireOwner } from '@/lib/apiAuth';
-import { runAlerts } from '@/lib/alerts/store';
+import { runAlerts, runQuick } from '@/lib/alerts/store';
 import { watch } from '@/lib/alerts/health';
 import { liveDeps } from '@/lib/alerts/deps';
 
@@ -299,7 +299,10 @@ async function tradeAlerts(r: Redis, began: number, scan = true): Promise<void> 
   const owner = process.env.SUPABASE_PROFILE_ID;
   if (!owner) return;
   const push = async (p: { title: string; body: string; tag: string; url: string }) => (await sendWebPushToUser(owner, p)).some(x => x.ok);
-  if (scan) await runAlerts(r, liveDeps, Date.now(), push).catch(e => console.error('[alerts]', String(e).slice(0, 150)));
+  if (scan) {
+    await runAlerts(r, liveDeps, Date.now(), push).catch(e => console.error('[alerts]', String(e).slice(0, 150)));
+    await runQuick(r, liveDeps, Date.now(), push).catch(e => console.error('[alerts] 15 分', String(e).slice(0, 150)));
+  }
   if (scan || Date.now() - began < 50_000) await watch(r, Date.now(), push).catch(e => console.error('[alerts] 健康檢查', String(e).slice(0, 150)));   // 停了、恢復、每天平安
 }
 

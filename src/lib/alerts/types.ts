@@ -2,7 +2,7 @@
 // 這裡只有格式，和一套通用的 K 線計算（expr.ts）。
 import type { Expr } from './expr';
 
-export type Tf = '1h' | '4h' | '12h' | '1d';
+export type Tf = '15m' | '1h' | '4h' | '12h' | '1d';
 export interface Bars { t: number[]; o: number[]; h: number[]; l: number[]; c: number[]; qv: number[] }
 
 export interface ChartLine { label: string; at: Expr; kind: 'level' | 'curve' }
@@ -19,8 +19,8 @@ export interface AlertRule {
   pre?: Expr;
   /** 還要抓哪些週期的 K 線、是否要資金費率 */
   more?: Exclude<Tf, '1d'>[]; funding?: boolean;
-  /** 要抓幾根（預設 499） */
-  bars?: number;
+  /** 要抓幾根（預設 499）；可以每個週期分開寫 */
+  bars?: number | Partial<Record<Tf, number>>;
   /** 事件成立（收盤那根） */
   when: Expr;
   /** 事件去重之後才看的條件（例如大盤狀況）：事件照樣佔掉去重的名額 */
@@ -30,7 +30,11 @@ export interface AlertRule {
   /** 同一個幣幾根內只算一次（從事件算，不管後來有沒有做） */
   cooldown: number;
   stop: Expr; minStop: number; maxStop: number;
-  rr: number; holdH: number; validMin: number; chaseR: number;
+  rr: number;
+  /** 最久抱幾小時；null = 沒有時間限制，放到碰到停損或停利 */
+  holdH: number | null; validMin: number; chaseR: number;
+  /** 台北幾點到幾點收盤的訊號不出單，也不補（訊號照樣算進去重） */
+  skipH?: [number, number];
   group: string; priority: number;
   /** 為什麼進場：{名稱} 會換成 vars 算出來的數字 */
   why: string[]; vars?: Record<string, { at: Expr; fmt: 'px' | 'pct' | 'n1' | 'int' }>;
@@ -40,8 +44,8 @@ export interface AlertRule {
   odds?: Odds;
   hold?: Hold;
 }
-/** 短線或長線、通常抱幾小時（回測的中位數）；最久看 holdH */
-export interface Hold { kind: 'short' | 'long'; typ: number; max?: number }
+/** 短線或長線、通常抱幾小時（回測的中位數）、九成在幾小時內；max 是最久（看 holdH），null = 沒有時間限制 */
+export interface Hold { kind: 'short' | 'long'; typ: number; p90?: number; max?: number | null }
 export interface AlertConfig {
   v: 1; version: string; test?: boolean;
   /** 每天收盤後算一次的數值（日線） */
@@ -53,7 +57,8 @@ export interface AlertConfig {
   seed?: Record<string, Record<string, number>>;
   /** 不看的合約（穩定幣、黃金、股票等）；universe：每日數值要成立才看 */
   skip?: string[]; universe?: Expr;
-  groups: Record<string, { perBar: number; perDay: number; maxOpen: number }>;
+  /** 名額：同一次收盤、同一個小時（沒寫就不限）、一天、同時進行 */
+  groups: Record<string, { perBar: number; perHour?: number; perDay: number; maxOpen: number }>;
   /** 每次成交的成本（算結果用） */
   cost: number;
   rules: AlertRule[];
@@ -72,7 +77,9 @@ export interface Alert {
   ref: number; stop: number; tp: number; rr: number;
   /** 超過這個價就不要追；反彈過這個價也先不要做 */
   chase: number; giveUp: number;
-  validUntil: number; endAt: number; q24: number; bingx: boolean;
+  validUntil: number;
+  /** 最晚出場；null = 沒有時間限制 */
+  endAt: number | null; q24: number; bingx: boolean;
   why: string[]; record?: string; odds?: Odds; hold?: Hold;
   chart: { tf: string; bars: [number, number, number, number, number][]; lines: { label: string; v?: number; pts?: [number, number][] }[] };
   state: AlertState; checked: number; exitAt?: number; exitPx?: number; r?: number;
@@ -98,6 +105,12 @@ export interface AlertStatus { lastScan: number | null; lastPrep: number | null;
   startedAt?: number; stage?: string;
   /** 最近一次通知沒有送到任何手機 */
   pushFail?: number }
+/** 每 15 分鐘那一輪的檢查狀況 */
+export interface QuickStatus { last: number | null; since: number; error?: string; errorAt?: number; ms?: number;
+  /** 沒檢查到的收盤時間（最近 200 個） */
+  miss: number[];
+  /** 最近 50 次：收盤到檢查完幾秒 */
+  lag: number[] }
 export interface AlertsResp {
   ok: boolean; reason?: string; now: number; alerts: Alert[]; prefs: AlertPrefs; status: AlertStatus | null;
   rules: { id: string; name: string; badge?: string; record?: string; odds?: Odds; hold?: Hold; side: number; tf: string; why: string }[]; notes: string[]; test: boolean;
@@ -107,5 +120,5 @@ export interface AlertsResp {
   others?: { n: number; u: number; unknown: number };
   /** 最多會同時有幾張、上限怎麼來的（私人設定裡的字） */
   risk?: { many: number; note?: string };
-  health: { state: 'ok' | 'down' | 'new'; ok: number; total: number; missed: number[] };
+  health: { state: 'ok' | 'down' | 'new'; ok: number; total: number; missed: number[]; quick: { state: 'ok' | 'down'; ok: number; total: number; missed: number[]; last: number | null; lag: number | null } | null };
 }

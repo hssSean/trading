@@ -1,8 +1,9 @@
 // 推薦單：用編出來的規則和 K 線測（真的規則不在這個 repo）。
+import { gzipSync } from 'node:zlib';
 import { describe, expect, it } from 'vitest';
 import { evalExpr, resample, linkTf } from '@/lib/alerts/expr';
 import { DAY, HOUR, choose, follow, followMine, pushBatch, pushText, scan, buildPrep, tpFrom, type Deps } from '@/lib/alerts/scan';
-import { badConfig, readChart, readList, readPrefs, readStatus, runAlerts, saveConfig, savePrefs, sendTest, setMine, type Store } from '@/lib/alerts/store';
+import { badConfig, readQuick, runQuick, readChart, readList, readPrefs, readStatus, runAlerts, saveConfig, savePrefs, sendTest, setMine, type Store } from '@/lib/alerts/store';
 import { canEnter, fp, plan, tally } from '@/lib/alerts/view';
 import { DEFAULT_PREFS, type Alert, type AlertConfig, type Bars } from '@/lib/alerts/types';
 
@@ -21,7 +22,7 @@ const drop = (i: number) => (i < 199 ? 100 + (i % 3) * 0.1 : 95);   // 最後一
 function feed(syms: Record<string, (i: number) => number>, now: () => number, o: Partial<Deps> = {}): Deps {
   return {
     symbols: async () => Object.keys(syms), tickers: async () => new Map(Object.keys(syms).map((s, i) => [s, { last: 95, q24: 1e7 - i }])),
-    bars: async (s, tf, _n, from) => { const st = { '1h': HOUR, '4h': 4 * HOUR, '12h': 12 * HOUR, '1d': DAY, '5m': 300_000 }[tf], end = Math.floor(now() / st) * st; return tf === '5m' ? mk(Math.max(0, (end - from!) / st), end, st, () => 95) : mk(200, end, st, tf === '1h' ? syms[s] ?? drop : () => 100); },
+    bars: async (s, tf, _n, from) => { const st = { '15m': HOUR / 4, '1h': HOUR, '4h': 4 * HOUR, '12h': 12 * HOUR, '1d': DAY, '5m': 300_000 }[tf]!, end = Math.floor(now() / st) * st; return tf === '5m' ? mk(Math.max(0, (end - from!) / st), end, st, () => 95) : mk(200, end, st, tf === '1h' ? syms[s] ?? drop : () => 100); },
     funding: async () => ({ t: [], r: [] }), bingx: async () => null, ...o };
 }
 function mem(): Store & { m: Map<string, unknown> } {
@@ -145,6 +146,31 @@ describe('存取和通知', () => {
   });
 });
 
+describe('15 分 K 的規則', () => {
+  const Q = HOUR / 4, qc = (o: Record<string, unknown> = {}) => { const c = cfg(); c.groups.q = { perBar: 2, perHour: 2, perDay: 8, maxOpen: 8 }; c.rules.push({ ...c.rules[0], id: 'fast', name: '快的', tf: '15m', more: ['1h'], when: ['lt', ['c'], ['lag', ['min', ['l'], 10], 1]] as never, cooldown: 4, holdH: null, group: 'q', priority: 2, hold: { kind: 'short', typ: 5, p90: 20 }, ...o }); return c; };
+  const D15 = Math.floor(NOW0 / DAY) * DAY + 4 * HOUR;                         // 台北中午
+  const setup = async (c: AlertConfig, close: (i: number, end: number) => number, t0 = D15) => { const r = mem(); let now = t0 + 40_000; const sent: { title: string; body: string }[] = []; expect((await saveConfig(r, c)).reason).toBe('已更新');
+    const d = feed({ AAAUSDT: () => 100 }, () => now, { bars: async (_s, tf, _n, from) => { const st = tf === '5m' ? 300_000 : tf === '15m' ? Q : tf === '1h' ? HOUR : tf === '4h' ? 4 * HOUR : DAY, end = Math.floor(now / st) * st; return mk(tf === '5m' ? Math.max(0, (end - from!) / st) : 200, end, st, i => (tf === '15m' ? close(i, end) : tf === '5m' ? 95 : 100)); } });
+    return { r, sent, at: (t: number) => { now = t; }, run: () => runQuick(r, d, now, async p => { sent.push(p); }), hour: () => runAlerts(r, d, now, async p => { sent.push(p); }) }; };
+  const fall = (i: number) => (i < 199 ? 100 + (i % 3) * 0.1 : 95);
+  it('整點那輪不看它；每 15 分鐘看一次，只通知一次；沒有到期時間', async () => {
+    const s = await setup(qc(), fall); await s.hour(); expect(s.sent).toHaveLength(0); await s.run(); await s.run(); expect(s.sent).toHaveLength(1); expect(s.sent[0].body).toContain('短線，通常抱約 5 小時，九成在 20 小時內，沒有時間限制');
+    const a = (await readList(s.r))[0]; expect(a.endAt).toBeNull(); expect(a.id).toBe(`fast-AAAUSDT-${D15 / Q}`); expect(await readQuick(s.r)).toMatchObject({ last: D15, miss: [], lag: [40] });
+    s.at(D15 + 3 * Q + 40_000); await s.run(); expect(await readQuick(s.r)).toMatchObject({ last: D15 + 3 * Q, miss: [D15 + Q, D15 + 2 * Q] });
+  });
+  it('沒有到期時間：幾天後還開著，碰到停利才結束', () => { const a = A({ endAt: null }); const b = five(NOW0 + 20 * DAY, [[100, 101, 99]]); expect(follow(a, b, 0.001).state).toBe('open'); expect(follow(a, five(NOW0 + 20 * DAY, [[100, 101, 99], [92, 93, 89]]), 0.001)).toMatchObject({ state: 'win', exitPx: 90 }); });
+  it('不出單的時段：不出、不補，但算進冷卻', async () => {
+    const t = Math.floor(NOW0 / DAY) * DAY + 15 * HOUR + 3 * Q, c = qc({ skipH: [0, 8], cooldown: 8 }), s = await setup(c, (i, end) => (end - (200 - i) * Q >= t ? 95 - (end - (200 - i) * Q - t) / Q : 100), t);   // 台北 23:45 起一路跌
+    for (let k = 0; k <= 45; k++) { s.at(t + k * Q + 30_000); await s.run(); }
+    const l = (await readList(s.r)).map(a => (a.ts - t) / Q); expect(l.every(k => { const h = (((t + k * Q) / HOUR) + 8) % 24; return h >= 8; })).toBe(true); expect(l.length).toBeGreaterThan(0); expect(l.map(k => k % 8)).toEqual(l.map(() => l[0] % 8));
+  });
+  it('一個小時的名額', () => { const c = qc(), x = (sym: string, k: number) => A({ id: sym, sym, rule: 'fast', ts: D15 + k * Q }); const p = choose(c, [x('A', 0), x('B', 0)], [], DEFAULT_PREFS, D15), o = p.map(a => ({ ...a, state: 'win' as const })); expect(p.filter(a => !a.muted)).toHaveLength(2); expect(choose(c, [x('C', 1)], o, DEFAULT_PREFS, D15)[0].muted).toContain('這個小時'); expect(choose(c, [x('C', 4)], o, DEFAULT_PREFS, D15)[0].muted).toBeUndefined(); });
+  it('沒有 15 分 K 的規則就什麼都不做；清單太長時還在跑的單不會被丟掉', async () => {
+    const s = await setup(cfg(), fall); expect(await s.run()).toBeNull(); expect(await readQuick(s.r)).toBeNull();
+    const z = await setup(qc(), fall), zip = (x: unknown) => gzipSync(JSON.stringify(x)).toString('base64'); await z.r.set('alerts:list', zip([...Array.from({ length: 600 }, (_, i) => A({ id: `m${i}`, state: 'win' })), A({ id: 'old', sym: 'ZZZ', endAt: null, checked: D15 })])); await z.run(); const l = await readList(z.r); expect(l.some(a => a.id === 'old')).toBe(true); expect(l.length).toBe(501);
+  });
+  it('換日用的 today：只有最後一根所在的那天是 1', () => { const b = mk(100, D15, Q, () => 1); const y = Array.from(evalExpr(['today'] as never, { bars: b })); expect(y.indexOf(1)).toBe(100 - 16 - 1); expect(y.slice(83).every(v => v === 1)).toBe(true); });
+});
 describe('畫面的計算', () => {
   it('能不能進', () => { const g = (p: number | null, t = NOW0 + 1) => canEnter(A(), p, t).go; expect([g(100), g(97), g(103), g(105), g(null), g(100, NOW0 + 3 * HOUR)]).toEqual(['ok', 'ran', 'back', 'done', 'wait', 'late']); });
   it('下單金額：碰到停損剛好虧掉填的錢（含手續費）', () => {

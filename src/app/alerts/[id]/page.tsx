@@ -76,7 +76,7 @@ export default function AlertPage() {
         <Section title="你的這一單" right={END[m.state]}>
           <p className={`num font-black text-fs-hero leading-none ${tone(m.r ?? runR)}`}>{m.r != null ? sgn(m.r, 2, 'R') : runR != null ? sgn(runR, 2, 'R') : '—'}</p>
           <p className="num text-fs-body mt-2">進場 {fp(m.px)}{m.exitPx ? `，出場 ${fp(m.exitPx)}` : tick ? `，現價 ${fp(tick)}` : ''}</p>
-          {m.state === 'open' && <Note className="mt-1">最晚 {fmtT(a.endAt)} 出場，不管有沒有碰到停利。</Note>}
+          {m.state === 'open' && <Note className="mt-1">{a.endAt === null ? '沒有時間限制，放到碰到停損或停利，碰到就全部出場。' : `最晚 ${fmtT(a.endAt)} 出場，不管有沒有碰到停利。`}</Note>}
         </Section>
       )}
       <Section title="價位">
@@ -87,7 +87,7 @@ export default function AlertPage() {
           <div><p className="text-text-s text-fs-note">不要追（{a.side > 0 ? '高於' : '低於'}這個價）</p><Copy v={a.chase} /></div>
         </div>
         {a.hold && <p className="text-fs-body font-bold leading-[1.7] mt-3">{KIND[a.hold.kind]}：{holdText(a.hold)}。</p>}
-        <div className="mt-3"><KV items={[['訊號出來時的價格', fp(a.ref)], ['走反了先不要進', `${a.side > 0 ? '低於' : '高於'} ${fp(a.giveUp)}`], ['最晚出場', fmtT(a.endAt)]]} /></div>
+        <div className="mt-3"><KV items={[['訊號出來時的價格', fp(a.ref)], ['走反了先不要進', `${a.side > 0 ? '低於' : '高於'} ${fp(a.giveUp)}`], ['最晚出場', a.endAt === null ? '沒有限制' : fmtT(a.endAt)]]} /></div>
         <Note className="mt-2">停損不要動。進場價跟訊號價不一樣時，停利已經照你的進場價重算。價格是幣安的，跟 BingX 會差一點點。</Note>
       </Section>
       {a.odds && (

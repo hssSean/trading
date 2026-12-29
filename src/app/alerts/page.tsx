@@ -72,13 +72,13 @@ export default function AlertsPage() {
   const st = data?.status, price = (s: string) => prices[s]?.price || null, noRules = !!data && !data.rules.length;
   const h = data?.health, down = h?.state === 'down', err = !!st?.error && (st.errorAt ?? 0) > (st.lastScan ?? 0);
   const lag = g.lag.length ? g.lag.reduce((x, y) => x + y, 0) / g.lag.length : null;
-  const next = Math.floor(now / 3_600_000 + 1) * 3_600_000;
+  const gap = data?.health.quick ? 900_000 : 3_600_000, next = Math.floor(now / gap + 1) * gap;
   const both = [...g.live, ...g.run].filter(a => !a.test), up = both.filter(a => a.side > 0).length, big = Math.max(up, both.length - up);
   const list = tab === 'done' ? g.done : g.muted;
   return (
     <div>
       <PageHeader title={!data ? '讀取推薦單中…' : noRules ? '規則還沒放進來，所以還不會有推薦單' : down ? '檢查停了，現在有單也不會通知你' : g.live.length ? `現在有 ${g.live.length} 張推薦單可以看` : '現在沒有推薦單，有的時候會通知你'}
-        sub={data && !noRules && !down ? `每個整點收盤後檢查一次，下一次大約 ${left(next - now)}後。這裡只通知，要不要下單、下多少都由你決定。` : undefined} />
+        sub={data && !noRules && !down ? `${h?.quick ? '每 15 分鐘收盤後檢查一次' : '每個整點收盤後檢查一次'}，下一次大約 ${left(next - now)}後。這裡只通知，要不要下單、下多少都由你決定。` : undefined} />
       {loading && !data && <Loading />}
       {error && <ErrorBox text={error} />}
       {down ? <ErrorBox text={`上次檢查成功是 ${fmtT(st?.lastScan)}，之後的單都沒有看到。${err ? `原因：抓行情失敗（${st!.error}）。` : '原因：排程沒有來。'}恢復後會通知你。`} />
@@ -139,8 +139,9 @@ export default function AlertsPage() {
             </Section>
           )}
           <Section title="檢查狀況" id="health" right={h?.state === 'ok' ? '正常' : down ? '停了' : undefined}>
-            <KV items={[...(h?.total ? [[h.total >= 24 ? '過去一天' : '開始記錄後', `${h.total} 次成功 ${h.ok} 次`] as [string, string]] : []), ['上次檢查', fmtT(st?.lastScan)], ['看了幾個幣', st?.coins ? `${st.coins} 個` : '—'], ['收盤到通知', lag == null ? '還沒有資料' : `平均 ${lag.toFixed(1)} 分鐘`]]} />
+            <KV items={[...(h?.total ? [[h.total >= 24 ? '過去一天' : '開始記錄後', `整點 ${h.total} 次成功 ${h.ok} 次`] as [string, string]] : []), ...(h?.quick?.total ? [['每 15 分鐘', `${h.quick.total} 次成功 ${h.quick.ok} 次`] as [string, string]] : []), ['上次檢查', fmtT(st?.lastScan)], ['看了幾個幣', st?.coins ? `${st.coins} 個` : '—'], ['收盤到通知', lag == null ? '還沒有資料' : `平均 ${lag.toFixed(1)} 分鐘`]]} />
             {!!h?.missed.length && <p className="num text-fs-body leading-[1.7] mt-2">漏掉的整點：{h.missed.map(fmtT).join('、')}</p>}
+            {h?.quick?.state === 'down' && <p className="text-fs-body font-bold leading-[1.7] mt-2">每 15 分鐘那一輪停了，最近一次成功是 {fmtT(h.quick.last)}。看 15 分 K 的單現在不會通知你。</p>}
             <Note className="mt-2">整個網站或手機推播壞掉的時候，通知也送不出來。所以有開每天報平安的話，時間到了沒收到，就是該來看一下。</Note>
           </Section>
         </>

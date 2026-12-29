@@ -2,9 +2,9 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getRedisOrNull, requireOwner } from '@/lib/apiAuth';
 import { liveDeps } from '@/lib/alerts/deps';
-import { readChart, readConfig, readList, readPrefs, readStatus, savePrefs, sendTest, setMine } from '@/lib/alerts/store';
-import { health } from '@/lib/alerts/health';
-import { holdOf } from '@/lib/alerts/scan';
+import { readChart, readConfig, readList, readPrefs, readQuick, readStatus, savePrefs, sendTest, setMine } from '@/lib/alerts/store';
+import { health, quickHealth } from '@/lib/alerts/health';
+import { hasQuick, holdOf } from '@/lib/alerts/scan';
 import { mineRisk } from '@/lib/alerts/risk';
 import type { AlertsResp } from '@/lib/alerts/types';
 import { sendWebPushToUser } from '@/lib/webpush';
@@ -18,7 +18,7 @@ export async function GET(req: NextRequest) {
   const r = getRedisOrNull(); if (!r) return no('資料庫未設定', 500);
   try {
     const id = req.nextUrl.searchParams.get('id');
-    const [list, prefs, status, cfg] = await Promise.all([readList(r), readPrefs(r), readStatus(r), readConfig(r)]);
+    const [list, prefs, status, cfg, quick] = await Promise.all([readList(r), readPrefs(r), readStatus(r), readConfig(r), readQuick(r)]);
     let alerts = list, same: AlertsResp['same'], others: AlertsResp['others'];
     if (id) {
       const a = list.find(x => x.id === id); if (!a) return no('找不到這張單，可能太舊已經清掉了', 404);
@@ -30,7 +30,7 @@ export async function GET(req: NextRequest) {
     // 成績和勝率用現在設定裡的，之前出的單也會跟著補上
     const now = new Map((cfg?.rules ?? []).map(q => [q.id, q]));
     alerts = alerts.map(a => { const q = now.get(a.rule); return q ? { ...a, record: q.record, odds: q.odds, hold: holdOf(q) } : a; });
-    const body: AlertsResp = { ok: true, same, others, risk: cfg?.risk, health: health(status, Date.now()), now: Date.now(), alerts, prefs, status, test: !!cfg?.test, notes: cfg?.notes ?? [],
+    const body: AlertsResp = { ok: true, same, others, risk: cfg?.risk, health: { ...health(status, Date.now()), quick: cfg && hasQuick(cfg) ? quickHealth(quick, Date.now()) : null }, now: Date.now(), alerts, prefs, status, test: !!cfg?.test, notes: cfg?.notes ?? [],
       rules: (cfg?.rules ?? []).map(q => ({ id: q.id, name: q.name, badge: q.badge, record: q.record, odds: q.odds, hold: holdOf(q), side: q.side, tf: q.tf, why: (q.why[0] ?? '').replace(/\s*\{.+?\}/g, '') })) };
     return NextResponse.json(body);
   } catch { return no('推薦單暫時讀不到，晚點再試', 502); }

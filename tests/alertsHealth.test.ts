@@ -1,6 +1,6 @@
 // 推薦單：檢查停了要講、每天報平安、總風險。每 5 分鐘來一次的排程整段照著走。
 import { describe, expect, it } from 'vitest';
-import { health, watch } from '@/lib/alerts/health';
+import { health, quickHealth, watch } from '@/lib/alerts/health';
 import { fu, level, mineRisk, openCount, perTrade } from '@/lib/alerts/risk';
 import { badConfig, readPrefs, savePrefs, type Store } from '@/lib/alerts/store';
 import type { Alert, AlertStatus } from '@/lib/alerts/types';
@@ -22,7 +22,7 @@ async function run(n: number, ok: (h: number) => boolean, o: { alive?: (h: numbe
 }
 describe('檢查停了、恢復、報平安', () => {
   it('一切正常：每天 9 點一則平安，沒有別的', async () => {
-    const m = await run(72, () => true); expect(m.map(x => x.at)).toEqual([1, 25, 49]); expect(m.every(x => x.tag === 'alerts-daily' && x.title.startsWith('平安'))).toBe(true); expect(m[1].body).toContain('過去一天檢查 24 次，成功 24 次。');
+    const m = await run(72, () => true); expect(m.map(x => x.at)).toEqual([1, 25, 49]); expect(m.every(x => x.tag === 'alerts-daily' && x.title.startsWith('平安'))).toBe(true); expect(m[1].body).toContain('過去一天整點檢查 24 次，成功 24 次。');
   });
   it('抓行情一直失敗：20 分後講一次，恢復講一次，講漏了哪幾次', async () => {
     const m = (await run(20, h => h < 5 || h > 7)).filter(x => x.tag === 'alerts-health'); expect(m).toHaveLength(2);
@@ -50,6 +50,18 @@ describe('檢查停了、恢復、報平安', () => {
     const r = mem(); await r.set('alerts:status', { lastScan: T0, done: [T0] }); let n = 0; const push = async () => { n++; return true; };
     await Promise.all([watch(r, T0 + 5 * HOUR, push), watch(r, T0 + 5 * HOUR, push)]); expect(n).toBe(1);
     expect(health(null, T0).state).toBe('new'); expect((await watch(mem(), T0 + 5 * HOUR, push)).told).toBeNull(); expect(n).toBe(1);
+  });
+});
+describe('每 15 分鐘那一輪', () => {
+  const Q = 15 * M, q = (o: object = {}) => ({ last: T0 + 24 * HOUR, since: T0 - 48 * HOUR, miss: [] as number[], lag: [40, 30, 300], ...o });
+  it('一天 96 次；漏一次不算停，連兩次才算', () => {
+    const now = T0 + 24 * HOUR + 21 * M; expect(quickHealth(q(), now)).toMatchObject({ state: 'ok', ok: 96, total: 96, lag: 40 }); expect(quickHealth(q({ miss: [T0 + 20 * HOUR, T0 - 30 * HOUR] }), now)).toMatchObject({ ok: 95, total: 96 });
+    expect(quickHealth(q(), now + Q)!.state).toBe('ok'); expect(quickHealth(q(), now + 2 * Q)).toMatchObject({ state: 'down', ok: 94 }); expect(quickHealth(null, now)).toBeNull();
+  });
+  it('只有這一輪壞：另外講一次、恢復講一次；整個停掉不會兩種都講', async () => {
+    const r = mem(), out: string[] = []; await savePrefs(r, { daily: null }); const w = async (h: number, last: number) => { await r.set('alerts:status', { lastScan: T0 + h * HOUR, done: Array.from({ length: h + 1 }, (_, i) => T0 + i * HOUR) }); await r.set('alerts:status:quick', q({ last })); r.m.delete('alerts:watch:lock'); return (await watch(r, T0 + h * HOUR + 25 * M, async p => { out.push(p.title); return true; })).told; };
+    expect(await w(5, T0 + 5 * HOUR)).toBeNull(); expect(await w(6, T0 + 5 * HOUR)).toBe('quick-down'); expect(await w(7, T0 + 5 * HOUR)).toBeNull(); expect(await w(8, T0 + 8 * HOUR)).toBe('quick-up'); expect(await w(9, T0 + 9 * HOUR)).toBeNull(); expect(out).toHaveLength(2);
+    await r.set('alerts:status', { lastScan: T0 + 9 * HOUR, done: [T0 + 9 * HOUR] }); r.m.delete('alerts:watch:lock'); expect((await watch(r, T0 + 12 * HOUR, async p => { out.push(p.title); return true; })).told).toBe('down'); r.m.delete('alerts:watch:lock'); expect((await watch(r, T0 + 12 * HOUR + 5 * M, async p => { out.push(p.title); return true; })).told).toBeNull();
   });
 });
 const A = (o: Partial<Alert>): Alert => ({ id: 'x', side: -1, state: 'open', ...o } as Alert), mine = (u?: number) => ({ px: 1, at: 1, checked: 1, state: 'open' as const, u });

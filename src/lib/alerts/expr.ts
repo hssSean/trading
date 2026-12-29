@@ -16,7 +16,7 @@ export interface Ctx {
   last?: number; q24?: number;
 }
 type S = Float64Array;
-const TF_MS: Record<Tf, number> = { '1h': 3_600_000, '4h': 14_400_000, '12h': 43_200_000, '1d': 86_400_000 };
+const TF_MS: Record<Tf, number> = { '15m': 900_000, '1h': 3_600_000, '4h': 14_400_000, '12h': 43_200_000, '1d': 86_400_000 };
 export const tfMs = (tf: Tf) => TF_MS[tf];
 
 const full = (n: number, v: number): S => new Float64Array(n).fill(v);
@@ -133,6 +133,8 @@ export function evalExpr(e: Expr, x: Ctx, memo: Map<string, S> = new Map()): S {
       }
       break;
     }
+    // 最後一根所在的那個 UTC 日（用收盤時間看）= 1，之前的 = 0：每日數值換日的時候用
+    case 'today': { const t = x.bars.t, step = n > 1 ? Math.min(t[n - 1] - t[n - 2], t[1] - t[0]) : 0, D = 86_400_000, d = Math.floor((t[n - 1] + step) / D) * D; out = full(n, 0).map((_, i) => (t[i] + step >= d ? 1 : 0)); break; }
     case 'last': out = full(n, x.last ?? NaN); break;
     case 'q24': out = full(n, x.q24 ?? NaN); break;
     default: throw new Error(`沒有這種計算：${op}`);
