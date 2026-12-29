@@ -1,0 +1,142 @@
+// 推薦單：用編出來的規則和 K 線測（真的規則不在這個 repo）。
+import { describe, expect, it } from 'vitest';
+import { evalExpr, resample, linkTf } from '@/lib/alerts/expr';
+import { DAY, HOUR, choose, follow, followMine, pushBatch, pushText, scan, buildPrep, tpFrom, type Deps } from '@/lib/alerts/scan';
+import { badConfig, readChart, readList, readPrefs, readStatus, runAlerts, saveConfig, savePrefs, sendTest, setMine, type Store } from '@/lib/alerts/store';
+import { canEnter, fp, plan, tally } from '@/lib/alerts/view';
+import { DEFAULT_PREFS, type Alert, type AlertConfig, type Bars } from '@/lib/alerts/types';
+
+const T0 = Date.UTC(2026, 0, 1), NOW0 = T0 + 40 * DAY;           // 整點
+const mk = (n: number, end: number, step: number, close: (i: number) => number): Bars => {
+  const t = Array.from({ length: n }, (_, i) => end - (n - i) * step), c = t.map((_, i) => close(i));
+  return { t, c, o: c.map((x, i) => c[i - 1] ?? x), h: c.map((x, i) => Math.max(x, c[i - 1] ?? x) * 1.001), l: c.map((x, i) => Math.min(x, c[i - 1] ?? x) * 0.999), qv: c.map(() => 1e6) };
+};
+const cfg = (o: Partial<AlertConfig> = {}): AlertConfig => ({
+  v: 1, version: 't', prep: { c1: ['c'], q30: ['sma', ['qv'], 3] } as never, share: { up: { top: 5, by: 'q30', at: ['gt', ['day', 'c1'], 0] } } as never,
+  groups: { g: { perBar: 1, perDay: 2, maxOpen: 5 } }, cost: 0.001, needBingx: true, notes: [],
+  rules: [{ id: 'toy', name: '範例', short: '範例', tf: '1h', side: -1, more: ['4h'], pre: ['ge', ['q24'], 1] as never, when: ['lt', ['c'], ['lag', ['min', ['l'], 10], 1]] as never,
+    cooldown: 24, stop: ['max', ['h'], 3] as never, minStop: 0.02, maxStop: 0.2, rr: 2, holdH: 48, validMin: 120, chaseR: 0.5, group: 'g', priority: 1, vars: { 低: { at: ['l'] as never, fmt: 'px' } },
+    why: ['跌破 {低}'], lines: [{ label: '線', at: ['lag', ['min', ['l'], 10], 1] as never, kind: 'level' }], chartBars: 30 }], ...o });
+const drop = (i: number) => (i < 199 ? 100 + (i % 3) * 0.1 : 95);   // 最後一根跌破
+function feed(syms: Record<string, (i: number) => number>, now: () => number, o: Partial<Deps> = {}): Deps {
+  return {
+    symbols: async () => Object.keys(syms), tickers: async () => new Map(Object.keys(syms).map((s, i) => [s, { last: 95, q24: 1e7 - i }])),
+    bars: async (s, tf, _n, from) => { const st = { '1h': HOUR, '4h': 4 * HOUR, '12h': 12 * HOUR, '1d': DAY, '5m': 300_000 }[tf], end = Math.floor(now() / st) * st; return tf === '5m' ? mk(Math.max(0, (end - from!) / st), end, st, () => 95) : mk(200, end, st, tf === '1h' ? syms[s] ?? drop : () => 100); },
+    funding: async () => ({ t: [], r: [] }), bingx: async () => null, ...o };
+}
+function mem(): Store & { m: Map<string, unknown> } {
+  const m = new Map<string, unknown>();
+  return { m, get: async (k: string) => m.get(k) ?? null, set: async (k: string, v: unknown, o?: { nx?: boolean }) => { if (o?.nx && m.has(k)) return null; m.set(k, v); return 'OK'; }, del: async (k: string) => (m.delete(k) ? 1 : 0) } as never;
+}
+const A = (o: Partial<Alert> = {}): Alert => ({ id: 'x', rule: 'toy', name: '範例', sym: 'AAAUSDT', side: -1, tf: '1h', ts: NOW0, sentAt: NOW0, ref: 100, stop: 105, tp: 90, rr: 2, chase: 97.5, giveUp: 102.5, validUntil: NOW0 + 2 * HOUR, endAt: NOW0 + 48 * HOUR, q24: 1, bingx: true, why: [], chart: { tf: '1h', bars: [], lines: [] }, state: 'open', checked: NOW0, ...o });
+const five = (from: number, px: [number, number, number][]): Bars => ({ t: px.map((_, i) => from + i * 300_000), o: px.map(p => p[0]), h: px.map(p => p[1]), l: px.map(p => p[2]), c: px.map(p => p[0]), qv: px.map(() => 1) });
+
+describe('算式', () => {
+  const b = mk(48, T0 + 2 * DAY, HOUR, i => 100 + i);
+  it('最高、最低、位移、前一根都不偷看後面', () => {
+    const v = evalExpr(['lag', ['max', ['c'], 3], 1] as never, { bars: b }); expect(v[10]).toBe(109); expect(Number.isNaN(v[0])).toBe(true);
+  });
+  it('大週期只用已經收完的那根', () => {
+    const d = resample(b, '1h', '4h'), l = linkTf(b, '4h', d, '1h', {}); expect(d.t.length).toBe(12);
+    for (let i = 3; i < 48; i++) expect(d.t[l.idx(i)] + 4 * HOUR).toBeLessThanOrEqual(b.t[i] + HOUR);
+  });
+});
+
+describe('掃描', () => {
+  it('整點不是 4 小時收盤時，也抓得到 4 小時線', async () => {
+    for (const h of [0, 1, 2, 3]) { const close = NOW0 + h * HOUR, now = () => close + 60_000, d = feed({ AAAUSDT: drop }, now), c = cfg(); const r = await scan(c, d, await buildPrep(c, d, now()), close); expect(r.failed, String(h)).toBe(0); expect(r.found).toHaveLength(1); }
+  });
+  it('價位：停損在上面、停利是停損的 2 倍、不追在半路', async () => {
+    const d = feed({ AAAUSDT: drop }, () => NOW0 + 60_000), c = cfg(), a = (await scan(c, d, await buildPrep(c, d, NOW0 + 60_000), NOW0)).found[0], R = a.stop - a.ref;
+    expect(R).toBeGreaterThan(0); expect(a.ref - a.tp).toBeCloseTo(2 * R); expect(a.ref - a.chase).toBeCloseTo(R / 2); expect(a.why[0]).toMatch(/^跌破 \d/); expect(a.chart.bars).toHaveLength(30);
+    const p = pushText(a); expect(p.url).toBe(`/alerts/${a.id}`); expect(p.title).toContain('做空 AAA'); expect(p.body).toContain('停損');
+  });
+  it('名額：同一小時只通知最優先的，其他留下原因；關掉、沒有合約、不吵時段都不通知', () => {
+    const c = cfg(), f = [A({ id: '1', sym: 'A', q24: 5 }), A({ id: '2', sym: 'B', q24: 9 })], off = (o: object) => choose(c, [f[0]], [], { ...DEFAULT_PREFS, ...o }, NOW0)[0].muted;
+    const r = choose(c, f, [], DEFAULT_PREFS, NOW0); expect(r.map(x => [x.sym, !!x.muted])).toEqual([['B', false], ['A', true]]);
+    expect(off({ off: ['toy'] })).toContain('關掉'); expect(off({ quiet: [7, 9] })).toContain('不吵'); expect(off({ quiet: [23, 7] })).toBeUndefined();   // NOW0 是台北 8 點
+    expect(choose(c, [A({ bingx: false })], [], DEFAULT_PREFS, NOW0)[0].muted).toContain('BingX');
+    expect(choose(c, [A({ id: 'n', ts: NOW0 + HOUR })], [A()], DEFAULT_PREFS, NOW0)[0].muted).toContain('沒結束');
+  });
+});
+
+describe('大盤條件、先後、合併通知', () => {
+  it('gate 不成立就沒有單；分母只算有值的幣', async () => {
+    const now = () => NOW0 + 60_000, d = feed({ AAAUSDT: drop, BBBUSDT: drop }, now), n = async (g: unknown) => { const c = cfg(); c.rules[0].gate = g as never; return (await scan(c, d, await buildPrep(c, d, now()), NOW0)).found.length; };
+    expect(await n(['gt', ['share', 'up'], 0.5])).toBe(2); expect(await n(['lt', ['share', 'up'], 0.5])).toBe(0);
+    const c = cfg({ share: { up: { top: 5, by: 'q30', at: ['gt', ['day', 'c1'], 0], of: ['gt', ['day', 'none'], 0] } } as never }); expect(Number.isNaN((await buildPrep(c, d, now())).share.up)).toBe(true);
+  });
+  it('不看的合約不抓；幾乎不動的（像穩定幣）不看', async () => {
+    const now = () => NOW0 + 60_000, asked: string[] = [], base = feed({ AAAUSDT: drop, BBBUSDT: drop }, now), d = { ...base, bars: (async (s, ...r) => { asked.push(s); return base.bars(s, ...r); }) as Deps['bars'] };
+    expect(Object.keys((await buildPrep(cfg({ skip: ['AAAUSDT'] }), d, now())).vals)).toEqual(['BBBUSDT']); expect(asked).not.toContain('AAAUSDT');
+    expect(Object.keys((await buildPrep(cfg({ universe: ['gt', ['day', 'c1'], 1e9] as never }), d, now())).vals)).toEqual([]);
+  });
+  it('有分數就照分數，不看成交額', () => { expect(choose(cfg(), [A({ id: '1', sym: 'A', q24: 9, score: 1 }), A({ id: '2', sym: 'B', q24: 1, score: 2 })], [], DEFAULT_PREFS, NOW0).filter(a => !a.muted).map(a => a.sym)).toEqual(['B']); });
+  it('3 張以內各一則，超過就合成一則', () => {
+    const l = (k: number) => Array.from({ length: k }, (_, i) => A({ id: `${i}`, sym: `C${i}USDT`, side: i ? -1 : 1 })); expect(pushBatch([])).toHaveLength(0); expect(pushBatch(l(3))).toHaveLength(3);
+    const m = pushBatch(l(9)); expect(m).toHaveLength(1); expect(m[0]).toMatchObject({ title: '有 9 張新的推薦單', url: '/alerts' }); expect(m[0].body).toContain('做多 1 張：C0'); expect(m[0].body).toContain('等');
+  });
+});
+
+describe('往後追', () => {
+  it('同一根碰到兩邊算停損；停利；時間到', () => {
+    expect(follow(A(), five(NOW0, [[100, 106, 89]]), 0).r).toBeCloseTo(-1);
+    expect(follow(A(), five(NOW0, [[100, 101, 99], [95, 96, 89]]), 0).r).toBeCloseTo(2);
+    const e = follow(A({ endAt: NOW0 + 600_000 }), five(NOW0, [[100, 101, 99], [100, 101, 99], [97.5, 98, 97]]), 0); expect(e.state).toBe('time'); expect(e.r).toBeCloseTo(0.5);
+    expect(follow(A(), five(NOW0, [[100, 101, 99]]), 0)).toMatchObject({ state: 'open', checked: NOW0 + 300_000 });
+  });
+  it('自己記的單：停利照自己的進場價重算，跟原本的單分開結束', () => {
+    const a = A({ mine: { px: 98, at: NOW0, checked: NOW0, state: 'open' } }); expect(tpFrom(a, 98)).toBe(84);
+    const b = five(NOW0, [[98, 98, 89]]), n = followMine(follow(a, b, 0), b, 0); expect(n.state).toBe('win'); expect(n.mine!.state).toBe('open');
+    expect(followMine(n, five(NOW0 + 300_000, [[89, 89, 83]]), 0).mine).toMatchObject({ state: 'win', exitPx: 84 });
+  });
+});
+
+describe('存取和通知', () => {
+  const setup = async (o: Partial<Deps> = {}) => { const r = mem(); let now = NOW0 + 60_000; const sent: { title: string; body: string }[] = []; await saveConfig(r, cfg()); const d = feed({ AAAUSDT: drop, BBBUSDT: drop }, () => now, o); return { r, sent, d, at: (t: number) => { now = t; }, run: () => runAlerts(r, d, now, async p => { sent.push(p); }) }; };
+  it('一個整點只通知一次，單子和圖都存起來', async () => {
+    const s = await setup(); await s.run(); await s.run(); expect(s.sent).toHaveLength(1);
+    const l = await readList(s.r); expect(l).toHaveLength(2); expect(l.filter(a => a.sentAt)).toHaveLength(1); expect((await readChart(s.r, l[0].id))!.bars).toHaveLength(30); expect((await readStatus(s.r))!.lastScan).toBe(NOW0 + 60_000);
+  });
+  it('抓不到行情就記錯誤、下一分鐘再試；過 40 分鐘就等下一個整點', async () => {
+    let bad = true; const s = await setup({ tickers: async () => { if (bad) throw new Error('斷線'); return new Map([['AAAUSDT', { last: 95, q24: 9 }]]); } });
+    await expect(s.run()).rejects.toThrow('斷線'); expect((await readStatus(s.r))!.error).toContain('斷線'); expect(s.r.m.has('alerts:lock')).toBe(false);
+    bad = false; s.at(NOW0 + 120_000); await s.run(); expect(s.sent).toHaveLength(1); expect((await readStatus(s.r))!.error).toBeUndefined();
+    s.at(NOW0 + HOUR + 41 * 60_000); expect(await s.run()).toBeNull();
+  });
+  it('通知沒送到手機會留下紀錄，送到就清掉', async () => {
+    const s = await setup(); await runAlerts(s.r, s.d, NOW0 + 60_000, async () => false); expect((await readStatus(s.r))!.pushFail).toBe(NOW0 + 60_000);
+    const t = await setup(); await t.r.set('alerts:status', { lastScan: 1, lastPrep: 1, coins: 1, pushFail: 5 }); await runAlerts(t.r, t.d, NOW0 + 60_000, async () => true); expect((await readStatus(t.r))!.pushFail).toBeUndefined();
+  });
+  it('關掉通知：不推，但單子照樣留著', async () => { const s = await setup(); await savePrefs(s.r, { push: false }); await s.run(); expect(s.sent).toHaveLength(0); expect(await readList(s.r)).toHaveLength(2); });
+  it('推播失敗不會讓單子不見，也不會重推', async () => {
+    const s = await setup(); await expect(runAlerts(s.r, s.d, NOW0 + 60_000, async () => { throw new Error('推播壞了'); })).rejects.toThrow(); expect(await readList(s.r)).toHaveLength(2); s.at(NOW0 + 120_000); await s.run(); expect(s.sent).toHaveLength(0);
+  });
+  it('有幣一直抓不到：先重試，10 分鐘後照抓得到的做', async () => {
+    const s = await setup(), old = s.d.bars; s.d.bars = async (sym, tf, n, f) => { if (sym === 'BBBUSDT' && tf === '1h') throw new Error('停牌'); return old(sym, tf, n, f); };
+    await expect(s.run()).rejects.toThrow('抓不到'); s.at(NOW0 + 11 * 60_000); await s.run(); expect(s.sent).toHaveLength(1);
+  });
+  it('沒有設定就什麼都不做', async () => { const r = mem(); expect(await runAlerts(r, feed({}, () => NOW0), NOW0 + 1, async () => { throw new Error('不該推'); })).toBeNull(); });
+  it('記進場：超過停損不收；自己出場算得出 R；拿掉', async () => {
+    const s = await setup(); await s.run(); const a = (await readList(s.r))[0];
+    expect((await setMine(s.r, a.id, a.stop * 1.01, NOW0)).reason).toContain('停損'); expect((await setMine(s.r, '沒有', 1, NOW0)).a).toBeUndefined();
+    await setMine(s.r, a.id, a.ref, NOW0); const m = (await setMine(s.r, a.id, a.ref, NOW0 + HOUR, a.ref - (a.stop - a.ref))).a!.mine!; expect(m.state).toBe('manual'); expect(m.r!).toBeGreaterThan(0.9); expect(m.r!).toBeLessThan(1); expect(m.at).toBe(NOW0);
+    await setMine(s.r, a.id, null, NOW0); expect((await readList(s.r))[0].mine).toBeUndefined();
+  });
+  it('設定亂填不收，壞值不蓋掉原本的', async () => {
+    const r = mem(); expect(badConfig({})).toBeTruthy(); expect(badConfig(cfg())).toBeNull(); const c = cfg(); c.rules[0].rr = 1; expect((await saveConfig(r, c)).ok).toBe(false); expect((await saveConfig(r, cfg({ test: true }))).ok).toBe(false); expect(r.m.size).toBe(0);
+    await savePrefs(r, { quiet: [1, 7] }); await savePrefs(r, { quiet: [1, 99] as never, push: 'x' as never }); expect(await readPrefs(r)).toMatchObject({ quiet: [1, 7], push: true });
+  });
+  it('測試單標測試，不進成績，也不擋真的單', async () => {
+    const s = await setup(), a = await sendTest(s.r, s.d, NOW0, async p => { s.sent.push(p); }); expect(s.sent[0].title).toContain('測試'); expect(a.test).toBe(true); expect(a.stop).toBeGreaterThan(a.ref); await s.run(); expect((await readList(s.r)).filter(x => x.sentAt && !x.test)).toHaveLength(1);
+  });
+});
+
+describe('畫面的計算', () => {
+  it('能不能進', () => { const g = (p: number | null, t = NOW0 + 1) => canEnter(A(), p, t).go; expect([g(100), g(97), g(103), g(105), g(null), g(100, NOW0 + 3 * HOUR)]).toEqual(['ok', 'ran', 'back', 'done', 'wait', 'late']); });
+  it('下單金額：碰到停損剛好虧掉填的錢（含手續費）', () => {
+    const p = plan(A(), 100, 10, 5, 0.001)!; expect(p.notional * (0.05 + 0.001 * 2.05)).toBeCloseTo(10); expect(p.tp).toBe(90); expect(p.margin).toBeCloseTo(p.notional / 5); expect(p.gain).toBeLessThan(20); expect(p.warn).toBeNull();
+    expect(plan(A(), 100, 10, 20, 0.001)!.warn).toContain('最多用 16 倍'); expect(plan(A(), 106, 10, null, 0.001)).toBeNull(); expect(plan(A(), 100, 0, null, 0.001)).toBeNull();
+  });
+  it('價格不用科學記號；成績加總', () => { expect(fp(0.00001234)).toBe('0.00001234'); expect(fp(95123.44)).toBe('95123.4'); expect(tally([1, undefined, -0.5])).toMatchObject({ n: 2, sum: 0.5, win: 1 }); expect(tally([])).toBeNull(); });
+});

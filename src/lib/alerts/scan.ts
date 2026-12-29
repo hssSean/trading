@@ -1,0 +1,185 @@
+// 推薦單掃描：每小時收盤後算一次，找到就回一張單。只讀公開行情、只通知，不下單。
+// 規則、名稱、說明都在私人設定裡（types.ts 的 AlertConfig）；這裡只負責照設定算。
+import { dedupe, evalExpr, linkTf, tfMs, type Ctx, type Expr } from './expr';
+import type { Alert, AlertConfig, AlertPrefs, AlertRule, Bars, Tf } from './types';
+
+export const HOUR = 3_600_000, DAY = 86_400_000;
+export interface Deps {
+  symbols(): Promise<string[]>;
+  tickers(): Promise<Map<string, { last: number; q24: number }>>;
+  /** 已收盤的 K 線，舊到新 */
+  bars(sym: string, tf: Tf | '5m', limit: number, from?: number): Promise<Bars>;
+  funding(sym: string, limit: number): Promise<{ t: number[]; r: number[] }>;
+  /** 使用者的交易所有哪些合約；查不到回 null（就不擋） */
+  bingx(): Promise<string[] | null>;
+}
+export interface Prep { day: number; vals: Record<string, Record<string, number>>; share: Record<string, number>; rank: Record<string, string[]>; bingx: string[] | null; miss: number }
+
+/** 一次最多 n 個同時跑；單一個失敗回 null */
+export async function pool<T, R>(items: T[], n: number, f: (x: T) => Promise<R>): Promise<(R | null)[]> {
+  const out: (R | null)[] = new Array(items.length).fill(null);
+  let k = 0;
+  await Promise.all(Array.from({ length: Math.min(n, items.length) }, async () => {
+    while (k < items.length) { const i = k++; try { out[i] = await f(items[i]); } catch { out[i] = null; } }
+  }));
+  return out;
+}
+const lastOf = (s: ArrayLike<number>) => (s.length ? s[s.length - 1] : NaN);
+
+/** 每日數值：昨天日線收完後算一次 */
+export async function buildPrep(cfg: AlertConfig, d: Deps, now: number): Promise<Prep> {
+  const day = Math.floor(now / DAY), skip = new Set(cfg.skip ?? []), syms = (await d.symbols()).filter(s => !skip.has(s)), vals: Prep['vals'] = {};
+  let miss = 0;
+  await pool(syms, 30, async s => {
+    let b: Bars;
+    try { b = await d.bars(s, '1d', 499); } catch { miss++; return; }
+    while (b.t.length && lastOf(b.t) >= day * DAY) for (const k of Object.keys(b) as (keyof Bars)[]) b[k].pop();
+    if (!b.t.length || lastOf(b.t) !== (day - 1) * DAY) return;              // 今天剛上市或停牌：沒有昨天的日線
+    const memo = new Map(), v: Record<string, number> = {};
+    for (const [k, e] of Object.entries(cfg.prep)) { const x = lastOf(evalExpr(e, { bars: b }, memo)); if (Number.isFinite(x)) v[k] = x; }
+    if (cfg.universe !== undefined && !(one(cfg.universe, { day: k => v[k] ?? NaN }) > 0)) return;
+    vals[s] = v;
+  });
+  if (syms.length && miss > syms.length * 0.05) throw new Error(`日線有 ${miss} 個幣抓不到`);
+  const rank: Prep['rank'] = {}, share: Prep['share'] = {};
+  const by = new Set([...Object.values(cfg.share).map(x => x.by), ...(cfg.rules.some(r => r.top) ? [Object.values(cfg.share)[0]?.by ?? 'q30'] : [])]);
+  for (const k of Array.from(by)) rank[k] = Object.keys(vals).filter(s => vals[s][k] != null).sort((a, b) => vals[b][k] - vals[a][k]);
+  for (const [k, q] of Object.entries(cfg.share)) {
+    const S = rank[q.by].slice(0, q.top).filter(s => q.of === undefined || one(q.of, { day: dayOf(cfg, vals, s) }) > 0);
+    share[k] = S.length ? S.filter(s => one(q.at, { day: dayOf(cfg, vals, s) }) > 0).length / S.length : NaN;
+  }
+  return { day, vals, share, rank, bingx: await d.bingx().catch(() => null), miss };
+}
+const dayOf = (cfg: AlertConfig, vals: Prep['vals'], s: string) => (name: string, sym?: string) => vals[sym ?? s]?.[name] ?? cfg.seed?.[sym ?? s]?.[name] ?? NaN;
+const ONE: Bars = { t: [0], o: [0], h: [0], l: [0], c: [0], qv: [0] };
+const one = (e: Expr, x: Omit<Ctx, 'bars'>) => evalExpr(e, { ...x, bars: ONE })[0];
+
+export const px = (p: number) => (!Number.isFinite(p) ? '—' : p >= 1000 ? p.toFixed(1) : p >= 1 ? p.toFixed(4) : p.toPrecision(4));
+const show = (v: number, f: 'px' | 'pct' | 'n1' | 'int') => (f === 'px' ? px(v) : f === 'pct' ? `${v.toFixed(1)}%` : f === 'n1' ? v.toFixed(1) : String(Math.round(v)));
+
+/** 這個整點有哪些週期收盤 */
+export const dueRules = (cfg: AlertConfig, close: number) => cfg.rules.filter(r => close % tfMs(r.tf) === 0);
+
+/** 一個幣、一條規則：最後一根收盤有沒有成立。成立就回一張單（還沒決定要不要通知） */
+export function checkOne(cfg: AlertConfig, r: AlertRule, sym: string, close: number, set: Partial<Record<Tf, Bars>>, fund: { t: number[]; r: number[] } | undefined, p: Prep, q24: number): Alert | null {
+  const b = set[r.tf], step = tfMs(r.tf);
+  if (!b || b.t.length < 30 || lastOf(b.t) !== close - step) return null;
+  const rest = { day: dayOf(cfg, p.vals, sym), share: (k: string) => p.share[k] ?? NaN, fund };
+  const x: Ctx = { ...rest, bars: b, other: tf => linkTf(b, tf, set[tf] ?? { t: [], o: [], h: [], l: [], c: [], qv: [] }, r.tf, rest) };
+  const memo = new Map(), n = b.t.length - 1;
+  if (!dedupe(evalExpr(r.when, x, memo), r.cooldown)[n]) return null;
+  if (r.gate !== undefined && !(evalExpr(r.gate, x, memo)[n] > 0)) return null;
+  const ref = b.c[n], raw = evalExpr(r.stop, x, memo)[n], w = r.side * (1 - raw / ref);
+  if (!(w > 0) || w > r.maxStop) return null;
+  const sw = Math.max(w, r.minStop), stop = ref * (1 - r.side * sw), R = ref - stop;
+  const vars = Object.fromEntries(Object.entries(r.vars ?? {}).map(([k, v]) => [k, show(evalExpr(v.at, x, memo)[n], v.fmt)]));
+  const from = Math.max(0, b.t.length - r.chartBars);
+  return {
+    id: `${r.id}-${sym}-${close / HOUR}`, rule: r.id, name: r.name, badge: r.badge, sym, side: r.side, tf: r.tf, ts: close, sentAt: null,
+    ref, stop, tp: ref + r.rr * R, rr: r.rr, chase: ref + r.chaseR * R, giveUp: ref - 0.5 * R,
+    validUntil: close + r.validMin * 60_000, endAt: close + r.holdH * HOUR, q24, bingx: p.bingx ? p.bingx.includes(sym) : true,
+    why: r.why.map(s => s.replace(/\{(.+?)\}/g, (_, k: string) => vars[k] ?? '—')), record: r.record,
+    chart: {
+      tf: r.tf, bars: b.t.slice(from).map((t, i) => [t, b.o[from + i], b.h[from + i], b.l[from + i], b.c[from + i]]),
+      lines: r.lines.map(l => { const s = evalExpr(l.at, x, memo); return l.kind === 'level' ? { label: l.label, v: s[n] } : { label: l.label, pts: b.t.slice(from).map((t, i) => [t, s[from + i]] as [number, number]).filter(q => Number.isFinite(q[1])) }; }),
+    },
+    state: 'open', checked: close, ...(r.score !== undefined ? { score: evalExpr(r.score, x, memo)[n] } : {}), ...(cfg.test ? { test: true } : {}),
+  };
+}
+
+/** 抓資料、逐幣檢查。close = 剛收完的整點 */
+export async function scan(cfg: AlertConfig, d: Deps, p: Prep, close: number): Promise<{ found: Alert[]; tried: number; failed: number }> {
+  const rules = dueRules(cfg, close), tick = await d.tickers(), want = new Map<string, AlertRule[]>();
+  for (const r of rules) {
+    const top = r.top ? new Set(Object.values(p.rank)[0]?.slice(0, r.top)) : null;
+    for (const s of r.only ?? Object.keys(p.vals)) {
+      const q = tick.get(s);
+      if (!q || r.exclude?.includes(s) || (top && !top.has(s))) continue;
+      if (r.pre && !(one(r.pre, { day: dayOf(cfg, p.vals, s), share: k => p.share[k] ?? NaN, last: q.last, q24: q.q24 }) > 0)) continue;
+      want.set(s, [...(want.get(s) ?? []), r]);
+    }
+  }
+  const res = await pool(Array.from(want), 20, async ([s, rs]) => {
+    const need = new Set<Tf>(rs.flatMap(r => [r.tf, ...(r.more ?? [])])), set: Partial<Record<Tf, Bars>> = {};
+    for (const tf of Array.from(need)) {
+      const lim = Math.max(...rs.filter(r => r.tf === tf || r.more?.includes(tf as '1h')).map(r => r.bars ?? 499));
+      const last = Math.floor(close / tfMs(tf)) * tfMs(tf) - tfMs(tf);          // 這個整點已經收完的最後一根（4 小時線不是每小時都收）
+      let b = await d.bars(s, tf, lim);
+      if (lastOf(b.t) < last) { await new Promise(ok => setTimeout(ok, 1500)); b = await d.bars(s, tf, lim); }   // 交易所剛收盤，那根還沒出來
+      if (lastOf(b.t) > last) { const n = b.t.findIndex(t => t > last); for (const k of Object.keys(b) as (keyof Bars)[]) b[k] = b[k].slice(0, n); }
+      if (lastOf(b.t) !== last) throw new Error('那根 K 線還沒出來');
+      set[tf] = b;
+    }
+    const fund = rs.some(r => r.funding) ? await d.funding(s, 20) : undefined;
+    return rs.map(r => checkOne(cfg, r, s, close, set, fund, p, tick.get(s)!.q24)).filter((a): a is Alert => !!a);
+  });
+  return { found: res.flatMap(x => x ?? []), tried: want.size, failed: res.filter(x => x === null).length };
+}
+
+const inQuiet = (q: [number, number] | null, t: number) => {
+  if (!q || q[0] === q[1]) return false;
+  const h = Math.floor(t / HOUR + 8) % 24;       // 台北時間
+  return q[0] < q[1] ? h >= q[0] && h < q[1] : h >= q[0] || h < q[1];
+};
+/** 決定哪幾張要通知。名額只算有通知的；沒通知的也留紀錄和原因 */
+export function choose(cfg: AlertConfig, found: Alert[], old: Alert[], prefs: AlertPrefs, now: number): Alert[] {
+  const rule = new Map(cfg.rules.map(r => [r.id, r])), sent = old.filter(a => a.sentAt != null && !a.test), out: Alert[] = [];
+  const order = [...found].sort((a, b) => rule.get(a.rule)!.priority - rule.get(b.rule)!.priority || (b.score ?? b.q24) - (a.score ?? a.q24));
+  for (const a of order) {
+    const g = rule.get(a.rule)!.group, lim = cfg.groups[g], mine = [...sent, ...out.filter(x => x.sentAt != null)].filter(x => rule.get(x.rule)?.group === g);
+    const why = prefs.off.includes(a.rule) ? '這條你關掉了'
+      : cfg.needBingx && !a.bingx ? 'BingX 沒有這個合約'
+      : [...sent, ...out].some(x => x.sym === a.sym && x.sentAt != null && x.state === 'open') ? '這個幣還有一張單沒結束'
+      : lim && mine.filter(x => x.ts === a.ts).length >= lim.perBar ? '同一個小時已經有更優先的單'
+      : lim && mine.filter(x => Math.floor(x.ts / DAY) === Math.floor(a.ts / DAY)).length >= lim.perDay ? '今天的名額用完了'
+      : lim && mine.filter(x => x.state === 'open').length >= lim.maxOpen ? '同時進行的單太多了'
+      : inQuiet(prefs.quiet, a.ts) ? '在你設定的不吵時段' : null;
+    out.push(why ? { ...a, muted: why } : { ...a, sentAt: now });
+  }
+  return out;
+}
+
+/** 用 5 分 K 往前走：先碰停損算停損，時間到用那根開盤出場。r 已扣成本 */
+export function follow(a: Alert, b: Bars, cost: number): Alert {
+  if (a.state !== 'open') return a;
+  const s = a.side, M5 = 300_000;
+  const end = (state: Alert['state'], px: number, at: number): Alert => ({ ...a, state, exitPx: px, exitAt: at, checked: at, r: rOf(a, a.ref, px, cost) });
+  let seen = a.checked;
+  for (let i = 0; i < b.t.length; i++) {
+    if (b.t[i] < a.checked) continue;
+    if (b.t[i] >= a.endAt) return end('time', b.o[i], a.endAt);
+    if (s > 0 ? b.l[i] <= a.stop : b.h[i] >= a.stop) return end('loss', b.t[i] === a.ts ? a.stop : s > 0 ? Math.min(b.o[i], a.stop) : Math.max(b.o[i], a.stop), b.t[i] + M5);
+    if (s > 0 ? b.h[i] > a.tp : b.l[i] < a.tp) return end('win', a.tp, b.t[i] + M5);
+    seen = b.t[i] + M5;
+  }
+  return { ...a, checked: seen };
+}
+
+/** 從實際進場價算：停損不動，停利照同樣的倍數重算 */
+export const tpFrom = (a: Pick<Alert, 'stop' | 'rr'>, entry: number) => entry + a.rr * (entry - a.stop);
+/** 使用者自己記的那筆，用同一套走法往前追。進場那根 5 分 K 看不出先後，從下一根開始算 */
+export function followMine(a: Alert, b: Bars, cost: number): Alert {
+  const m = a.mine;
+  if (!m || m.state !== 'open') return a;
+  const n = follow({ ...a, state: 'open', ref: m.px, tp: tpFrom(a, m.px), ts: -1, checked: m.checked }, b, cost);
+  return { ...a, mine: { ...m, checked: n.checked, state: n.state, exitPx: n.exitPx, exitAt: n.exitAt, r: n.r } };
+}
+/** 這筆扣掉成本後是幾倍停損 */
+export const rOf = (a: Pick<Alert, 'side' | 'stop'>, entry: number, exit: number, cost: number) => (a.side * (exit / entry - 1) - cost * (1 + exit / entry)) / Math.abs(1 - a.stop / entry);
+
+/** 同一次超過 3 張就合成一則，免得手機連響十幾聲 */
+export function pushBatch(list: Alert[]): { title: string; body: string; tag: string; url: string }[] {
+  if (list.length <= 3) return list.map(pushText);
+  const names = (s: 1 | -1) => list.filter(a => a.side === s).map(a => a.sym.replace(/USDT$/, '')), L = names(1), S = names(-1);
+  const show = (x: string[]) => (x.length > 6 ? `${x.slice(0, 6).join('、')} 等` : x.join('、'));
+  return [{ title: `有 ${list.length} 張新的推薦單`, body: [L.length ? `做多 ${L.length} 張：${show(L)}` : '', S.length ? `做空 ${S.length} 張：${show(S)}` : ''].filter(Boolean).join('\n') + '\n同方向的會一起賺賠，不用每張都下。', tag: `alerts-${list[0].ts}`, url: '/alerts' }];
+}
+/** 推播的字 */
+export function pushText(a: Alert): { title: string; body: string; tag: string; url: string } {
+  const hm = (t: number) => { const d = new Date(t + 8 * HOUR); return `${String(d.getUTCHours()).padStart(2, '0')}:${String(d.getUTCMinutes()).padStart(2, '0')}`; };
+  return {
+    title: `${a.test ? '【測試】' : ''}${a.side > 0 ? '做多' : '做空'} ${a.sym.replace(/USDT$/, '')}　${a.name}`,
+    body: `進場 ${px(a.ref)}｜停損 ${px(a.stop)}｜停利 ${px(a.tp)}\n${a.side > 0 ? '漲過' : '跌破'} ${px(a.chase)} 就不要追，${hm(a.validUntil)} 前有效`,
+    tag: `alert-${a.id}`, url: `/alerts/${a.id}`,
+  };
+}

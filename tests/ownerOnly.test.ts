@@ -34,6 +34,7 @@ const API = path.join(__dirname, '../src/app/api');
 const PUBLIC: Record<string, string> = {
   build: '只回版本號',
   'books/ingest': '收私人專案送來的資料，用 GitHub 簽的短效證明，不看登入',
+  'alerts/ingest': '收私人專案送來的設定，跟 books/ingest 同一套短效證明',
 };
 const routes = (fs.readdirSync(API, { recursive: true }) as string[]).filter(f => f.endsWith('route.ts')).map(f => path.dirname(f).split(path.sep).join('/')).sort();
 const load = (r: string) => import(/* @vite-ignore */ path.join(API, r, 'route.ts')) as Promise<Record<string, (q: NextRequest) => Promise<Response>>>;

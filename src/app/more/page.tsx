@@ -20,6 +20,7 @@ import { Empty, ErrorBox, Loading, PageHeader } from '@/components/s3/ui';
 
 const LINKS: { group: string; items: { href: string; title: string; text: string }[] }[] = [
   { group: '看盤與診斷', items: [
+    { href: '/alerts', title: '推薦單', text: '有單的時候通知你，自己手動下單；看之前的結果、調通知。' },
     { href: '/health-check', title: '績效體檢', text: '上傳交易紀錄，用統計判斷獲利是可重複的優勢還是運氣（全部在你的裝置上算，不上傳）。' },
     { href: '/news', title: '市場新聞', text: '四個中文加密媒體，每 30 分鐘抓一次；只供參考，不接策略。' },
     { href: '/office', title: '辦公室', text: '像素畫的辦公室：每個策略模組一個座位，看誰在忙、誰在休息。' },

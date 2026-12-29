@@ -9,6 +9,7 @@ import { reasonKey } from '@/lib/s3s1/stats';
 import { mergeS3Rows, rowMatches, type SignalItem as Item, type SignalRow, type SignalSrc as Src } from '@/lib/s3s1/signalsView';
 import { Empty, ErrorBox, PageHeader, Side, coin, fmtPx, fmtT, Loading } from '@/components/s3/ui';
 import { Btn, Note, Section, Tabs } from '@/components/paper/ui';
+import { AlertsCard } from '@/components/alerts/AlertsCard';
 import { useMoneyTag } from '@/store/useMoneyTag';
 
 const SRC_LABEL: Record<Src, string> = { live: '測試網 S3-A＋B', s3a: '帳本 S3-A', s3b: '帳本 S3-B', s1: '帳本 S1', br: '帳本 BR', sq: '帳本 SQ', ds: '帳本 DS' };
@@ -86,6 +87,7 @@ export default function SignalsPage() {
 
   return (
     <div>
+      <AlertsCard />
       <PageHeader
         title={data ? `最近 ${rows.length} 個訊號：${opens} 個開倉、${shown.length - opens} 個被擋下` : '讀取訊號中…'}
         sub="S3／S1／BR／SQ／DS 每一個通過訊號條件的 K 線，含被擋掉的與理由（各帳本分開算）。測試網的 S3 訊號標「測試網」。" />

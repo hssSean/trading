@@ -14,6 +14,7 @@ import { PaperTradeEntry } from '@/components/paper/PaperTrade';
 import { Btn, Gain, Headline, KV, Lead, Note, Section, Tabs, gl, sgn, tone } from '@/components/paper/ui';
 import { useMoneyTag } from '@/store/useMoneyTag';
 import { Empty, ErrorBox, Loading, coin, fmtT } from '@/components/s3/ui';
+import { AlertsCard } from '@/components/alerts/AlertsCard';
 import { useS3Store } from '@/store/useS3Store';
 
 const LONG_ACCTS = ['s3a', 's3b', 's1', 'sq'];
@@ -109,6 +110,7 @@ export default function OverviewPage() {
   const headline = d && day ? `${overviewHeadline(day.abs, d.equityTotal)}。目前持倉 ${open.length} 筆（做多 ${longOpen}、做空 ${open.length - longOpen}），今天平倉 ${closedToday.length} 筆。` : '';
   return (
     <div>
+      <AlertsCard />
       {pf.loading && !d && <Loading />}
       {pf.error && <ErrorBox text={pf.error} />}
       {d && (

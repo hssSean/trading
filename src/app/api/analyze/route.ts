@@ -23,6 +23,8 @@ import { newsRedisFrom } from '@/lib/news/store';
 import { decideLiveRunnerHandoff } from '@/lib/liveRunnerHandoff';
 import { decideRunnerAlert } from '@/lib/liveRunnerAlert';
 import { requireOwner } from '@/lib/apiAuth';
+import { runAlerts } from '@/lib/alerts/store';
+import { liveDeps } from '@/lib/alerts/deps';
 
 export const maxDuration = 60;
 
@@ -305,7 +307,12 @@ export async function GET(req: NextRequest) {
   if (r) {
     try {
       const got = await r.set('scan-run-lock', Date.now(), { nx: true, ex: 240 });
-      if (!got) return NextResponse.json({ ok: true, skipped: 'scan already running (lock held)' });
+      if (!got) {
+        // 帳本這一分鐘不用跑，拿來看推薦單：不跟帳本搶時間，每個整點只做一次（store.ts）
+        const owner = process.env.SUPABASE_PROFILE_ID;
+        if (owner) await runAlerts(r, liveDeps, Date.now(), async p => (await sendWebPushToUser(owner, p)).some(x => x.ok)).catch(e => console.error('[alerts]', String(e).slice(0, 150)));
+        return NextResponse.json({ ok: true, skipped: 'scan already running (lock held)' });
+      }
     } catch { /* Redis 失敗就不鎖，照跑 */ }
   }
 

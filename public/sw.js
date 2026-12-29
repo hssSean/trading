@@ -22,7 +22,7 @@ self.addEventListener('push', (event) => {
     tag: payload.tag ?? 'crypto-trader',
     renotify: true,
     requireInteraction: false,
-    data: { url: payload.url ?? APP_URL },
+    data: { url: new URL(payload.url ?? '/', APP_URL).href },
   };
 
   event.waitUntil(self.registration.showNotification(title, options));

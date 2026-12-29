@@ -18,7 +18,7 @@ export const TABS = [
 export function activeTab(pathname: string): string {
   if (pathname === '/' || pathname.startsWith('/portfolio')) return '/';
   if (pathname.startsWith('/trades')) return '/trades';
-  if (pathname.startsWith('/signals')) return '/signals';
+  if (pathname.startsWith('/signals') || pathname.startsWith('/alerts')) return '/signals';
   if (pathname.startsWith('/ledgers') || pathname.startsWith('/strategies')) return '/ledgers';
   return '/more';   // /more、/settings、/legacy*、/health-check、/news、/office、/analysis
 }
@@ -26,7 +26,7 @@ export function activeTab(pathname: string): string {
 const NAMES: [string, string][] = [
   ['/legacy/signals', '舊版信號'], ['/legacy/trades', '舊版交易紀錄'], ['/legacy', '舊版首頁'], ['/analysis', '個幣分析'],
   ['/health-check', '績效體檢'], ['/settings', '設定'], ['/news', '新聞'], ['/office', '辦公室'], ['/more', '更多'],
-  ['/trades', '交易'], ['/signals', '訊號'], ['/ledgers', '策略'], ['/strategies', '策略'],
+  ['/alerts', '推薦單'], ['/trades', '交易'], ['/signals', '訊號'], ['/ledgers', '策略'], ['/strategies', '策略'],
 ];
 export function pageName(pathname: string): string {
   if (pathname === '/' || pathname.startsWith('/portfolio')) return '總覽';
