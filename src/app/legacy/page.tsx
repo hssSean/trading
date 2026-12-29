@@ -1,6 +1,7 @@
 'use client';
 import { useEffect, useState, useCallback, useRef, useMemo } from 'react';
 import { useStore } from '@/store/useStore';
+import { appFetch } from '@/lib/appFetch';
 import { usePriceStore } from '@/store/usePriceStore';
 import { pickTp1Hits } from '@/lib/tp1Watch';
 import { CoinCard } from '@/components/CoinCard';
@@ -191,10 +192,9 @@ export default function HomePage() {
   useEffect(() => {
     const pickupPending = async () => {
       if (document.visibilityState !== 'visible') return;
-      const secret = useStore.getState().webhookSecret;
       const userId = useStore.getState().userId;
       try {
-        const res = await fetch('/api/analyze', { method: 'POST', headers: { 'x-webhook-secret': secret } });
+        const res = await appFetch('/api/analyze', { method: 'POST' });
         const data: { signals?: TradingSignal[] } = await res.json();
         const freshSigs = (data.signals ?? []).filter(sig => !seenPendingIds.current.has(sig.id));
         if (freshSigs.length === 0) return;

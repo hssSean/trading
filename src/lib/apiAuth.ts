@@ -1,7 +1,8 @@
-// /api/s3/* 共用：驗證登入（Supabase JWT，跟 /api/reject-funnel 同一種模式）與取得 Redis。
-import type { NextRequest } from 'next/server';
+// API 共用：驗證登入（Supabase JWT）、認本人、取得 Redis。
+import { NextResponse, type NextRequest } from 'next/server';
 import { createClient } from '@supabase/supabase-js';
 import { Redis } from '@upstash/redis';
+import { isOwner } from './owner';
 
 /** 回登入者的 user id；沒登入或驗證失敗回 null */
 export async function checkUserSession(req: NextRequest): Promise<string | null> {
@@ -22,3 +23,22 @@ export function getRedisOrNull(): Redis | null {
 }
 
 export const parseJson = <T,>(v: unknown): T => (typeof v === 'string' ? JSON.parse(v) : v) as T;
+
+export type OwnerCheck = { ok: true; uid: string } | { ok: false; status: number; reason: string };
+
+/** 登入而且是本人才放行。這個 App 只給一個人用，所以只有登入還不夠。認不出來、查不到都不放行。 */
+export async function checkOwner(req: NextRequest): Promise<OwnerCheck> {
+  const uid = await checkUserSession(req);
+  if (!uid) return { ok: false, status: 401, reason: '尚未登入' };
+  try {
+    const who = await isOwner(getRedisOrNull(), uid);
+    if (who === 'yes') return { ok: true, uid };
+    return { ok: false, status: 403, reason: who === 'no' ? '這個帳號不能看，請用本人的帳號登入' : '還認不出這是不是你的帳號，要等 live-runner 在跑的時候開一次' };
+  } catch { return { ok: false, status: 503, reason: '暫時無法確認帳號，晚點再試' }; }
+}
+
+/** 給 route 用：不是本人就直接回這個 Response，是本人回 uid */
+export async function requireOwner(req: NextRequest): Promise<string | NextResponse> {
+  const c = await checkOwner(req);
+  return c.ok ? c.uid : NextResponse.json({ ok: false, reason: c.reason, error: c.reason }, { status: c.status });
+}

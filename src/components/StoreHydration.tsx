@@ -4,6 +4,7 @@ import { useRouter, usePathname } from 'next/navigation';
 import { AlertTriangle, X } from 'lucide-react';
 import { useStore } from '@/store/useStore';
 import { supabase } from '@/lib/supabase';
+import { appFetch } from '@/lib/appFetch';
 import { fetchCandles } from '@/api/binance';
 import { TradeRecord, TradeResult, TradingSignal } from '@/types';
 import { resolveServerOutcome, deriveTp1Status, resolveStatus } from '@/lib/tradeSync';
@@ -351,8 +352,7 @@ export async function loadFromSupabase(userId: string) {
   // Step 1: Ask server for actual status (service role bypasses column-grant restrictions).
   // This fixes the root cause: 'status' and 'signal_price' columns return 42703 for the
   // authenticated role, so we can't trust what loadFromSupabase reads from Supabase directly.
-  const webhookSecret = useStore.getState().webhookSecret;
-  const confirmedActive = await reconcileFromServer(webhookSecret);
+  const confirmedActive = await reconcileFromServer();
 
   // Step 2: Fallback price-based reconcile for trades the server returned null status for.
   await reconcileIncorrectlyActiveTrades(confirmedActive);
@@ -361,7 +361,7 @@ export async function loadFromSupabase(userId: string) {
 // Calls /api/trade-status (server uses service role key to read the status column that
 // the authenticated role cannot access). Returns a Set of IDs the server confirmed as
 // legitimately 'active' (filled), so the price-based fallback doesn't false-positive them.
-async function reconcileFromServer(webhookSecret: string): Promise<Set<string>> {
+async function reconcileFromServer(): Promise<Set<string>> {
   const confirmedActive = new Set<string>();
   const store = useStore.getState();
   // Include TP1-watching trades (result=WIN_TP1, still open) so the server can return
@@ -370,14 +370,14 @@ async function reconcileFromServer(webhookSecret: string): Promise<Set<string>> 
   if (openTrades.length === 0) return confirmedActive;
 
   try {
-    const res = await fetch('/api/trade-status', {
+    const res = await appFetch('/api/trade-status', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json', 'x-webhook-secret': webhookSecret },
+      headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ ids: openTrades.map(t => t.id) }),
     });
     if (!res.ok) {
       if (res.status === 401) {
-        useStore.getState().setSyncWarning('Webhook Secret 不符，狀態同步失敗，請至設定頁確認密鑰');
+        useStore.getState().setSyncWarning('登入已過期，狀態同步失敗，請重新登入');
       }
       return confirmedActive;
     }
@@ -608,8 +608,7 @@ export async function fullSyncFromSupabase(userId: string): Promise<number> {
 
   // Fix status for all open trades (rowToRecord defaults to 'active' since status column
   // is not readable by client; reconcileFromServer uses service role to get actual status).
-  const webhookSecret = useStore.getState().webhookSecret;
-  const confirmedActive = await reconcileFromServer(webhookSecret);
+  const confirmedActive = await reconcileFromServer();
   await reconcileIncorrectlyActiveTrades(confirmedActive);
 
   return Math.abs(merged.length - before);
@@ -718,14 +717,10 @@ export async function saveToSupabase(userId: string) {
 const seenSignalIds = new Set<string>();
 
 async function pickupServerSignals(): Promise<void> {
-  const secret = useStore.getState().webhookSecret;
   const userId = useStore.getState().userId;
-  if (!secret || !userId) return;
+  if (!userId) return;
   try {
-    const res = await fetch('/api/analyze', {
-      method: 'POST',
-      headers: { 'x-webhook-secret': secret },
-    });
+    const res = await appFetch('/api/analyze', { method: 'POST' });
     if (!res.ok) return;
     const data = await res.json() as { signals?: TradingSignal[] };
     const freshSigs = (data.signals ?? []).filter(sig => !seenSignalIds.has(sig.id));

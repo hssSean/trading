@@ -1,6 +1,7 @@
 'use client';
 import { useState, useCallback, useMemo, memo } from 'react';
 import { useStore } from '@/store/useStore';
+import { appFetch } from '@/lib/appFetch';
 import { usePriceStore } from '@/store/usePriceStore';
 import { deleteTradePermanently, loadFromSupabase, saveToSupabase, fullSyncFromSupabase } from '@/components/StoreHydration';
 import { calcPositionPlan, tierRiskMultiplier } from '@/lib/position';
@@ -95,12 +96,11 @@ function fmtDuration(ms: number) {
 }
 
 function unlockCoin(symbol: string) {
-  const secret = useStore.getState().webhookSecret;
-  // 2026-08-12：原本吞掉所有錯誤（含 401）——webhookSecret 沒設定或設錯時，
+  // 2026-08-12：原本吞掉所有錯誤（含 401）——沒登入或不是本人時，
   // 按鈕照樣顯示「已解鎖」，實際上伺服器端什麼都沒做，使用者無從察覺。
   // 這裡不改變按鈕本身的樂觀 UI（避免大改互動），只是至少把失敗印到
   // console，讓「明明按了卻沒生效」這種情況查得到根因。
-  fetch(`/api/analyze?symbol=${symbol}`, { method: 'DELETE', headers: { 'x-webhook-secret': secret } })
+  appFetch(`/api/analyze?symbol=${symbol}`, { method: 'DELETE' })
     .then(res => { if (!res.ok) console.error(`[unlockCoin] ${symbol} 解鎖失敗: HTTP ${res.status}`); })
     .catch(e => console.error(`[unlockCoin] ${symbol} 解鎖請求失敗:`, e));
 }
@@ -1090,12 +1090,12 @@ export default function TradesPage() {
   const exportCsv = async () => {
     setExporting(true);
     try {
-      const { webhookSecret, userId } = useStore.getState();
+      const { userId } = useStore.getState();
       if (!userId) { setSyncMsg('請先登入'); return; }
 
-      const res = await fetch('/api/trade-export', {
+      const res = await appFetch('/api/trade-export', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'x-webhook-secret': webhookSecret },
+        headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ userId }),
       });
       const { trades: rawRows } = await res.json() as { trades: Record<string, unknown>[] };

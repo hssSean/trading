@@ -62,7 +62,8 @@
 - 停用條件（文件 §8）程式會自己判、自己停開新倉（真倉 A、B 各自判）：S3-A 回撤 > 35% 或連虧 7；S3-B > 40% 或連虧 15；S1 > 60% 或近 50 筆勝率 < 45%。
 - 誠實提醒：S3 的分數門檻是看過歷史資料後挑的（研究端自己也說新資料才驗得了），S1 標為實驗性。
 
-- **新九本模擬帳**（2026-12-29，跟舊六本完全分開）：**內容不公開**——策略名稱、規則說明、每一單和成績都只在資料裡，**不要寫進這個 repo**（這個 repo 是公開的，前端 JS 也是誰都能下載）。每晚資料進私人 repo `hssSean/trading-paper-data` → 它的 GitHub Actions 打 `/api/books/ingest`（`src/lib/books/ghOidc.ts` 驗 GitHub 簽的短效證明，沒有任何密鑰）→ Redis `books:nine`（gzip）→ `/api/books` → `/ledgers`「新九本」與 `/ledgers/nine/<帳本>`。`/api/books` 只給本人看（註冊是開放的，登入還不夠）：`store.ts` 的 `isOwner` 用 `TRADING_USER_ID`，沒設就看 live-runner 心跳寫給誰，認過記在 `books:owner`。格式 `src/lib/books/types.ts`、測試 `tests/books.test.ts`（用編的資料）。
+- **新九本模擬帳**（2026-12-29，跟舊六本完全分開）：**內容不公開**——策略名稱、規則說明、每一單和成績都只在資料裡，**不要寫進這個 repo**（這個 repo 是公開的，前端 JS 也是誰都能下載）。每晚資料進私人 repo `hssSean/trading-paper-data` → 它的 GitHub Actions 打 `/api/books/ingest`（`src/lib/books/ghOidc.ts` 驗 GitHub 簽的短效證明，沒有任何密鑰）→ Redis `books:nine`（gzip）→ `/api/books` → `/ledgers`「新九本」與 `/ledgers/nine/<帳本>`。`/api/books` 只給本人看（見下一條）。格式 `src/lib/books/types.ts`、測試 `tests/books.test.ts`（用編的資料）。
+- **App 只給本人用**（2026-12-29）：登入頁沒有註冊；所有 API 都要過 `src/lib/apiAuth.ts` 的 `requireOwner`／`checkOwner`（`src/lib/owner.ts` 認本人：`TRADING_USER_ID` → `SUPABASE_PROFILE_ID` → Redis `books:owner` → live-runner 心跳）。例外只有 `/api/build`（版本號）、`/api/books/ingest`（GitHub 證明）與排程的 `GET /api/analyze`（密鑰；回應不帶內容）。**新增 API 一定要擋**，`tests/ownerOnly.test.ts` 會掃全部 route。前端打自己的 API 用 `src/lib/appFetch.ts` 或 `useS3Api`。
 - **登入檢查要 no-store**（2026-12-29）：Next 14 會快取 route 裡的 GET fetch，`force-dynamic` 也擋不住；`checkUserSession` 原本問 Supabase 的結果被照 token 快取，過期或登出的 token 會一直有效。已在 `apiAuth.ts` 修掉。
 
 ### ⚠️ 兩條執行路徑（搞錯這個會誤診很多問題）

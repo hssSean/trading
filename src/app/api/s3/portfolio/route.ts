@@ -1,6 +1,6 @@
 // 資金總覽用：把 s3s1:* 六個紙上帳本合成「總資金、資金曲線、全部的單（含進場訊號數值）」。唯讀，不寫任何東西。
 import { NextRequest, NextResponse } from 'next/server';
-import { checkUserSession, getRedisOrNull, parseJson } from '@/lib/apiAuth';
+import { requireOwner, getRedisOrNull, parseJson } from '@/lib/apiAuth';
 import { ACCTS, type AcctKey, type AcctState, type Position, type SignalLog } from '@/lib/s3s1/engine';
 import { DS_HI } from '@/lib/s3s1/ds';
 import { buildPortfolio, type AcctInput } from '@/lib/portfolio/build';
@@ -11,7 +11,8 @@ export const maxDuration = 10;
 const SIGNALS = 2000;
 
 export async function GET(req: NextRequest) {
-  if (!(await checkUserSession(req))) return NextResponse.json({ ok: false, reason: '尚未登入' }, { status: 401 });
+  const who = await requireOwner(req);
+  if (typeof who !== 'string') return who;
   const r = getRedisOrNull();
   if (!r) return NextResponse.json({ ok: false, reason: 'Redis 未設定' }, { status: 500 });
   const keys = Object.keys(ACCTS) as AcctKey[];

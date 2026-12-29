@@ -1,6 +1,6 @@
 // 訊號頁用：S3-A 真倉（s3a-live:signals）與三個帳本（s3s1:signals）的訊號紀錄，含被擋掉的。唯讀。
 import { NextRequest, NextResponse } from 'next/server';
-import { checkUserSession, getRedisOrNull, parseJson } from '@/lib/apiAuth';
+import { requireOwner, getRedisOrNull, parseJson } from '@/lib/apiAuth';
 import type { LiveSignal } from '@/engine/s3aLive';
 import type { SignalLog } from '@/lib/s3s1/engine';
 
@@ -9,7 +9,8 @@ export const maxDuration = 10;
 const N = 300;
 
 export async function GET(req: NextRequest) {
-  if (!(await checkUserSession(req))) return NextResponse.json({ ok: false, reason: '尚未登入' }, { status: 401 });
+  const who = await requireOwner(req);
+  if (typeof who !== 'string') return who;
   const r = getRedisOrNull();
   if (!r) return NextResponse.json({ ok: false, reason: 'Redis 未設定' }, { status: 500 });
   try {

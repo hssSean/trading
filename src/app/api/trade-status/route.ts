@@ -1,21 +1,14 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { requireOwner } from '@/lib/apiAuth';
 
 export const maxDuration = 10;
-
-function checkAuth(req: NextRequest): boolean {
-  const envSecret = process.env.WEBHOOK_SECRET;
-  // No secret configured: fail-open only outside production — must fail-closed on
-  // production, since this route uses the service role to read every trade (待修改事項.md P2-1).
-  if (!envSecret) return process.env.VERCEL_ENV !== 'production';
-  const provided = req.headers.get('x-webhook-secret') ?? req.nextUrl.searchParams.get('secret');
-  return provided === envSecret;
-}
 
 // POST { ids: string[] }
 // Returns actual status and signal_price from Supabase using service role key,
 // bypassing the column-level grant restrictions that block the client (authenticated role).
 export async function POST(req: NextRequest) {
-  if (!checkAuth(req)) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+  const who = await requireOwner(req);
+  if (typeof who !== 'string') return who;
 
   let ids: string[] = [];
   try {

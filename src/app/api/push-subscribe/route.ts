@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { createClient } from '@supabase/supabase-js';
+import { requireOwner } from '@/lib/apiAuth';
 
 // Server-side admin client — must use persistSession: false so the client does
 // not try to access browser storage (which doesn't exist in Next.js API routes).
@@ -16,21 +17,8 @@ function getAdmin() {
 
 // POST /api/push-subscribe — save a push subscription for the authenticated user
 export async function POST(req: NextRequest) {
-  const authHeader = req.headers.get('authorization') ?? '';
-  const jwt = authHeader.replace(/^Bearer\s+/i, '').trim();
-  if (!jwt) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-
-  const anonUrl = process.env.NEXT_PUBLIC_SUPABASE_URL ?? '';
-  const anonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ?? '';
-  if (!anonUrl || !anonKey) return NextResponse.json({ error: 'Supabase not configured' }, { status: 500 });
-
-  // Verify JWT and get user identity
-  const userClient = createClient(anonUrl, anonKey, {
-    global: { headers: { Authorization: `Bearer ${jwt}` } },
-    auth:   { autoRefreshToken: false, persistSession: false },
-  });
-  const { data: { user }, error: authErr } = await userClient.auth.getUser();
-  if (authErr || !user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+  const userId = await requireOwner(req);
+  if (typeof userId !== 'string') return userId;
 
   let body: { endpoint?: string; keys?: { p256dh?: string; auth?: string } };
   try {
@@ -53,16 +41,16 @@ export async function POST(req: NextRequest) {
   // Enforce one subscription per user: delete ALL existing subs before saving the new one.
   // Without this, repeated enable/disable cycles accumulate rows and sendWebPushToUser
   // sends to every row — multiplying each notification by the accumulated count.
-  const { error: cleanupErr } = await admin.from('push_subscriptions').delete().eq('user_id', user.id);
+  const { error: cleanupErr } = await admin.from('push_subscriptions').delete().eq('user_id', userId);
   if (cleanupErr) {
-    console.warn(`[push-subscribe] pre-cleanup failed for user=${user.id.slice(0, 8)}: ${cleanupErr.message}`);
+    console.warn(`[push-subscribe] pre-cleanup failed for user=${userId.slice(0, 8)}: ${cleanupErr.message}`);
     // Non-fatal: proceed; worst case the new subscription is saved alongside old ones.
   }
 
   // Upsert using service role — bypasses RLS so no policy is needed for server writes.
   const { error: upsertErr } = await admin.from('push_subscriptions').upsert(
     {
-      user_id: user.id,
+      user_id: userId,
       endpoint,
       p256dh:  keys.p256dh,
       auth:    keys.auth,
@@ -95,7 +83,7 @@ export async function POST(req: NextRequest) {
   const { count, error: checkErr } = await admin
     .from('push_subscriptions')
     .select('id', { count: 'exact', head: true })
-    .eq('user_id', user.id)
+    .eq('user_id', userId)
     .eq('endpoint', endpoint);
 
   if (checkErr) {
@@ -109,24 +97,14 @@ export async function POST(req: NextRequest) {
     );
   }
 
-  console.log(`[push-subscribe] saved subscription for user=${user.id.slice(0, 8)} endpoint=${endpoint.slice(0, 60)}`);
+  console.log(`[push-subscribe] saved subscription for user=${userId.slice(0, 8)} endpoint=${endpoint.slice(0, 60)}`);
   return NextResponse.json({ ok: true });
 }
 
 // DELETE /api/push-subscribe — remove a push subscription
 export async function DELETE(req: NextRequest) {
-  const authHeader = req.headers.get('authorization') ?? '';
-  const jwt = authHeader.replace(/^Bearer\s+/i, '').trim();
-  if (!jwt) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-
-  const anonUrl = process.env.NEXT_PUBLIC_SUPABASE_URL ?? '';
-  const anonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ?? '';
-  const userClient = createClient(anonUrl, anonKey, {
-    global: { headers: { Authorization: `Bearer ${jwt}` } },
-    auth:   { autoRefreshToken: false, persistSession: false },
-  });
-  const { data: { user }, error: authErr } = await userClient.auth.getUser();
-  if (authErr || !user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+  const userId = await requireOwner(req);
+  if (typeof userId !== 'string') return userId;
 
   let body: { endpoint?: string };
   try {
@@ -144,7 +122,7 @@ export async function DELETE(req: NextRequest) {
   const { error } = await admin
     .from('push_subscriptions')
     .delete()
-    .eq('user_id', user.id)
+    .eq('user_id', userId)
     .eq('endpoint', endpoint);
 
   if (error && error.code !== '42P01') {

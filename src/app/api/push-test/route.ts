@@ -1,22 +1,11 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { createClient } from '@supabase/supabase-js';
+import { requireOwner } from '@/lib/apiAuth';
 import { sendWebPushToUser } from '@/lib/webpush';
 
 export async function POST(req: NextRequest) {
-  const authHeader = req.headers.get('authorization') ?? '';
-  const jwt = authHeader.replace(/^Bearer\s+/i, '').trim();
-  if (!jwt) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-
-  const anonUrl = process.env.NEXT_PUBLIC_SUPABASE_URL ?? '';
-  const anonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ?? '';
-  if (!anonUrl || !anonKey) return NextResponse.json({ error: 'Supabase not configured' }, { status: 500 });
-
-  const userClient = createClient(anonUrl, anonKey, {
-    global: { headers: { Authorization: `Bearer ${jwt}` } },
-    auth: { autoRefreshToken: false, persistSession: false },
-  });
-  const { data: { user }, error: authErr } = await userClient.auth.getUser();
-  if (authErr || !user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+  const userId = await requireOwner(req);
+  if (typeof userId !== 'string') return userId;
 
   // ── Diagnostic: direct service-role SELECT — independent of sendWebPushToUser ──
   // Tells us whether the DB rows exist and whether service-role key is working,
@@ -33,10 +22,10 @@ export async function POST(req: NextRequest) {
       const { count, error: cntErr } = await admin
         .from('push_subscriptions')
         .select('id', { count: 'exact', head: true })
-        .eq('user_id', user.id);
+        .eq('user_id', userId);
       diagCount = count ?? 0;
       diagError = cntErr?.message ?? null;
-      console.log(`[push-test] diag: userId=${user.id.slice(0, 8)} diagCount=${diagCount} vapid=${vapidConfigured} diagError=${diagError}`);
+      console.log(`[push-test] diag: userId=${userId.slice(0, 8)} diagCount=${diagCount} vapid=${vapidConfigured} diagError=${diagError}`);
     } catch (e) {
       diagError = String(e);
       console.error('[push-test] diag SELECT threw:', String(e));
@@ -45,7 +34,7 @@ export async function POST(req: NextRequest) {
     console.error('[push-test] SUPABASE_SERVICE_ROLE_KEY not set — cannot verify subscriptions');
   }
 
-  const results = await sendWebPushToUser(user.id, {
+  const results = await sendWebPushToUser(userId, {
     title: '🔔 測試推播',
     body: '推播通知已成功啟用！信號、成交通知將透過此管道送達。',
     tag: 'push-test',

@@ -7,6 +7,7 @@ import { useState, useEffect, useCallback } from 'react';
 import { useRouter } from 'next/navigation';
 import { useStore } from '@/store/useStore';
 import { supabase } from '@/lib/supabase';
+import { appFetch } from '@/lib/appFetch';
 import { removeCoinPermanently } from '@/components/StoreHydration';
 import { SignalStrength, Timeframe } from '@/types';
 import { FormField } from '@/components/ui/FormField';
@@ -293,15 +294,7 @@ export default function SettingsPage() {
     setAckBusy(true);
     setAckMsg('');
     try {
-      const { data: { session } } = await supabase.auth.getSession();
-      const jwt = session?.access_token ?? '';
-      const res = await fetch('/api/analyze?scope=drawdown', {
-        method: 'DELETE',
-        headers: {
-          'x-webhook-secret': secret.trim() || 'abc123',
-          ...(jwt ? { Authorization: `Bearer ${jwt}` } : {}),
-        },
-      });
+      const res = await appFetch('/api/analyze?scope=drawdown', { method: 'DELETE' });
       const d = await res.json().catch(() => ({})) as {
         ok?: boolean; error?: string; persistedTo?: string[]; warnings?: string[];
       };
@@ -325,7 +318,7 @@ export default function SettingsPage() {
     setDiagResult(null);
     try {
       // No ?coins= → server uses its own dynamic top-15 list (same as cron)
-      const res = await fetch('/api/analyze', { headers: { 'x-webhook-secret': secret.trim() || 'abc123' } });
+      const res = await appFetch('/api/analyze');
       const data = await res.json();
       setDiagResult(data);
     } catch {

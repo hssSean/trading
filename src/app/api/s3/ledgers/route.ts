@@ -1,7 +1,7 @@
 // 帳本頁用：S3-A／S3-B／S1／BR 模擬帳本（/api/analyze 寫的 s3s1:*）的摘要、持倉、近期交易、訊號與擋單統計，
 // 加上 CTREND 前向週帳本（EC2 寫的 ctrend:*）。唯讀。
 import { NextRequest, NextResponse } from 'next/server';
-import { checkUserSession, getRedisOrNull, parseJson } from '@/lib/apiAuth';
+import { requireOwner, getRedisOrNull, parseJson } from '@/lib/apiAuth';
 import { ACCTS, type AcctKey, type AcctState, type Position, type SignalLog } from '@/lib/s3s1/engine';
 import { summarizeAcct, reasonKey } from '@/lib/s3s1/stats';
 import { summarizeBos, type BosShadow } from '@/lib/s3s1/bosTrail';
@@ -15,7 +15,8 @@ const RECENT = 30;
 const SIGNALS = 300;
 
 export async function GET(req: NextRequest) {
-  if (!(await checkUserSession(req))) return NextResponse.json({ ok: false, reason: '尚未登入' }, { status: 401 });
+  const who = await requireOwner(req);
+  if (typeof who !== 'string') return who;
   const r = getRedisOrNull();
   if (!r) return NextResponse.json({ ok: false, reason: 'Redis 未設定' }, { status: 500 });
   const keys = Object.keys(ACCTS) as AcctKey[];

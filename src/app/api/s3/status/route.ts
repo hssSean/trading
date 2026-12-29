@@ -1,13 +1,14 @@
 // 首頁「策略總覽」用（2026-12-13）：每週檢查結論、淘汰標記、健康檢查、全自動總開關、前向影子追蹤。唯讀。
 import { NextRequest, NextResponse } from 'next/server';
-import { checkUserSession, getRedisOrNull, parseJson } from '@/lib/apiAuth';
+import { requireOwner, getRedisOrNull, parseJson } from '@/lib/apiAuth';
 import type { StatusResp, HealthDoc, ReviewEntry } from '@/lib/s3s1/statusView';
 
 export const dynamic = 'force-dynamic';
 export const maxDuration = 10;
 
 export async function GET(req: NextRequest) {
-  if (!(await checkUserSession(req))) return NextResponse.json({ ok: false, reason: '尚未登入' }, { status: 401 });
+  const who = await requireOwner(req);
+  if (typeof who !== 'string') return who;
   const r = getRedisOrNull();
   if (!r) return NextResponse.json({ ok: false, reason: 'Redis 未設定' }, { status: 500 });
   try {

@@ -1,6 +1,6 @@
 // 紀錄頁用：S3-A＋S3-B 真倉（同帳戶分帳）的持倉與已平倉交易（含事件、滑價、手續費、資金費、分帳）。唯讀。
 import { NextRequest, NextResponse } from 'next/server';
-import { checkUserSession, getRedisOrNull, parseJson } from '@/lib/apiAuth';
+import { requireOwner, getRedisOrNull, parseJson } from '@/lib/apiAuth';
 import type { LivePos } from '@/engine/s3aLive';
 import { summarizeLive, type LiveDone } from '@/lib/s3s1/stats';
 
@@ -8,7 +8,8 @@ export const dynamic = 'force-dynamic';
 export const maxDuration = 10;
 
 export async function GET(req: NextRequest) {
-  if (!(await checkUserSession(req))) return NextResponse.json({ ok: false, reason: '尚未登入' }, { status: 401 });
+  const who = await requireOwner(req);
+  if (typeof who !== 'string') return who;
   const r = getRedisOrNull();
   if (!r) return NextResponse.json({ ok: false, reason: 'Redis 未設定' }, { status: 500 });
   try {

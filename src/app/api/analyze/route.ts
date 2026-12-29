@@ -7,7 +7,7 @@
 //   2. S3／S1 模擬帳本工作 prep → s3 → s1（src/lib/s3s1/engine.ts）＋分數影子追蹤
 //   3. 研究端每日對帳的告警（src/lib/s3s1/xcheckAlert.ts）＋CTREND 週帳本停擺告警（src/lib/ctrend/view.ts）
 //   4. 新聞抓取（每 30 分鐘，src/lib/news/fetch.ts；中文媒體 RSS，不判讀）
-// POST（App 撈待推訊號）與 DELETE（清鎖、確認回撤停機）是舊策略設定頁在用的小功能，原樣保留。
+// POST（App 撈待推訊號）與 DELETE（清鎖、確認回撤停機）是舊策略設定頁在用的小功能，只給本人（登入）用。
 import { NextRequest, NextResponse } from 'next/server';
 import { Redis } from '@upstash/redis';
 import { runPrep, runS3, runS1, runBR, runSQ, runDS, dueS3S1Job } from '@/lib/s3s1/engine';
@@ -22,6 +22,7 @@ import { httpFetchText, runNewsFetch } from '@/lib/news/fetch';
 import { newsRedisFrom } from '@/lib/news/store';
 import { decideLiveRunnerHandoff } from '@/lib/liveRunnerHandoff';
 import { decideRunnerAlert } from '@/lib/liveRunnerAlert';
+import { requireOwner } from '@/lib/apiAuth';
 
 export const maxDuration = 60;
 
@@ -47,7 +48,8 @@ async function claimPeriodicSlot(key: string, periodSec: number): Promise<boolea
   }
 }
 
-function checkAuth(req: NextRequest): boolean {
+// 只給 GET（排程觸發工作）用。POST／DELETE 會給資料或改狀態，要本人登入（requireOwner）。
+function checkCronAuth(req: NextRequest): boolean {
   const envSecret  = process.env.WEBHOOK_SECRET;
   const cronSecret = process.env.CRON_SECRET;
   const cronAuth   = req.headers.get('authorization');
@@ -58,24 +60,6 @@ function checkAuth(req: NextRequest): boolean {
   if (!envSecret) return process.env.VERCEL_ENV !== 'production';
   const provided = req.headers.get('x-webhook-secret') ?? req.nextUrl.searchParams.get('secret');
   return provided === envSecret;
-}
-
-// 2026-08-11：DELETE（清鎖）另外接受已登入使用者的 Supabase JWT——正式站沒設 WEBHOOK_SECRET，
-// 只認 checkAuth 的話這支端點完全打不到。只給 DELETE 用（低風險清理操作）。
-async function checkUserSession(req: NextRequest): Promise<boolean> {
-  const authHeader = req.headers.get('authorization') ?? '';
-  const jwt = authHeader.replace(/^Bearer\s+/i, '').trim();
-  if (!jwt) return false;
-  const anonUrl = process.env.NEXT_PUBLIC_SUPABASE_URL ?? '';
-  const anonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ?? '';
-  if (!anonUrl || !anonKey) return false;
-  const { createClient } = await import('@supabase/supabase-js');
-  const userClient = createClient(anonUrl, anonKey, {
-    global: { headers: { Authorization: `Bearer ${jwt}` } },
-    auth: { autoRefreshToken: false, persistSession: false },
-  });
-  const { data: { user }, error } = await userClient.auth.getUser();
-  return !error && !!user;
 }
 
 // ── live-runner 停止告警 ─────────────────────────────────────────
@@ -308,7 +292,12 @@ async function runAlertJobs(profileId: string): Promise<Record<string, unknown>>
 }
 
 export async function GET(req: NextRequest) {
-  if (!checkAuth(req)) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+  // 排程用密鑰；設定頁的「手動觸發」用本人登入。結果內容只回給本人，排程只需要知道有跑。
+  const byCron = checkCronAuth(req);
+  if (!byCron) {
+    const who = await requireOwner(req);
+    if (typeof who !== 'string') return who;
+  }
 
   // 執行鎖兼節流器：外部 cron 每 60 秒打一次，TTL 240 秒 ⇒ 實際約 4 分鐘跑一輪
   // （2026-09-10 為了 CPU 從 70 改 240）。函式被砍掉時鎖也會自己過期。
@@ -340,12 +329,14 @@ export async function GET(req: NextRequest) {
     }
   }
   console.log(`[analyze] ${Date.now() - began}ms runner=${JSON.stringify(runner)}`);
-  return NextResponse.json({ ok: true, analyzedAt: new Date().toISOString(), runner, s3s1, alerts, news });
+  const analyzedAt = new Date().toISOString();
+  return NextResponse.json(byCron ? { ok: true, analyzedAt } : { ok: true, analyzedAt, runner, s3s1, alerts, news });
 }
 
 // ── POST — 回傳待推訊號給 App 自動記帳（舊策略；現在不會再有新的） ──────
 export async function POST(req: NextRequest) {
-  if (!checkAuth(req)) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+  const who = await requireOwner(req);
+  if (typeof who !== 'string') return who;
   const cutoff = Date.now() - 24 * 60 * 60 * 1000;
   const r = getRedis();
   if (r) {
@@ -364,9 +355,8 @@ const LOCK_TTL_SEC = 24 * 3600;
 const DRAWDOWN_ACK_KEY = (profileId: string) => `drawdown_ack:${profileId}`;
 
 export async function DELETE(req: NextRequest) {
-  if (!checkAuth(req) && !(await checkUserSession(req))) {
-    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-  }
+  const who = await requireOwner(req);
+  if (typeof who !== 'string') return who;
   const symbol = req.nextUrl.searchParams.get('symbol')?.toUpperCase();
   const r = getRedis();
 

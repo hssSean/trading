@@ -1,6 +1,6 @@
 // 首頁用：S3-A 真倉的狀態、持倉、今天的市場條件與決策、live-runner 心跳。唯讀。
 import { NextRequest, NextResponse } from 'next/server';
-import { checkUserSession, getRedisOrNull, parseJson } from '@/lib/apiAuth';
+import { requireOwner, getRedisOrNull, parseJson } from '@/lib/apiAuth';
 import type { LivePos, LiveSignal } from '@/engine/s3aLive';
 import type { PrepSnapshot } from '@/lib/s3s1/engine';
 
@@ -8,8 +8,8 @@ export const dynamic = 'force-dynamic';
 export const maxDuration = 10;
 
 export async function GET(req: NextRequest) {
-  const uid = await checkUserSession(req);
-  if (!uid) return NextResponse.json({ ok: false, reason: '尚未登入' }, { status: 401 });
+  const uid = await requireOwner(req);
+  if (typeof uid !== 'string') return uid;
   const r = getRedisOrNull();
   if (!r) return NextResponse.json({ ok: false, reason: 'Redis 未設定' }, { status: 500 });
   const now = Date.now();

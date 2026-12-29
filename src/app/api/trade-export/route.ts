@@ -1,14 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { requireOwner } from '@/lib/apiAuth';
 
 export const maxDuration = 10;
-
-// Same auth contract as /api/trade-status.
-function checkAuth(req: NextRequest): boolean {
-  const envSecret = process.env.WEBHOOK_SECRET;
-  if (!envSecret) return process.env.VERCEL_ENV !== 'production';
-  const provided = req.headers.get('x-webhook-secret') ?? req.nextUrl.searchParams.get('secret');
-  return provided === envSecret;
-}
 
 // POST { userId: string }
 //
@@ -24,7 +17,8 @@ function checkAuth(req: NextRequest): boolean {
 // Also sidesteps the 500-row local cache cap (useStore's persist partialize) —
 // this reads the full history directly from Supabase, not from Zustand state.
 export async function POST(req: NextRequest) {
-  if (!checkAuth(req)) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+  const who = await requireOwner(req);
+  if (typeof who !== 'string') return who;
 
   let userId = '';
   try {

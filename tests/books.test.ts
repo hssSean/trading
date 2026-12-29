@@ -2,7 +2,8 @@ import { createSign, generateKeyPairSync } from 'crypto';
 import { describe, expect, it } from 'vitest';
 import type { NineData } from '../src/lib/books/types';
 import { AUDIENCE, checkGithubToken, DATA_REPO, ISSUER, type Jwk } from '../src/lib/books/ghOidc';
-import { DATA_KEY, isOwner, OWNER_KEY, readNine, saveNine } from '../src/lib/books/store';
+import { DATA_KEY, readNine, saveNine } from '../src/lib/books/store';
+import { isOwner, OWNER_KEY } from '../src/lib/owner';
 import { bookGap, booksIn, curveOf, exitRule, filterBookTrades, hasTrades, parseNine, sharedRange, staleHours, tradesOf } from '../src/lib/books/view';
 
 const H = 3_600_000, T0 = Date.UTC(2030, 0, 1);
@@ -68,11 +69,19 @@ describe('新九本：存取', () => {
     r.m.set(DATA_KEY, { until: 1, gz: '壞掉' }); expect(await readNine(r)).toBe('bad');
   });
   it('只有本人：看 live-runner 的心跳是寫給誰的，認過就記住', async () => {
-    const r = fakeRedis({ 'live-runner:heartbeat:me': 123 });
-    expect(await isOwner(r, 'other', undefined)).toBe('unknown'); expect(r.m.has(OWNER_KEY)).toBe(false);
-    expect(await isOwner(r, 'me', undefined)).toBe('yes'); r.m.delete('live-runner:heartbeat:me');
-    expect(await isOwner(r, 'me', undefined)).toBe('yes'); expect(await isOwner(r, 'other', undefined)).toBe('no');
-    expect(await isOwner(r, 'me', 'someone')).toBe('no'); expect(await isOwner(r, 'someone', 'someone')).toBe('yes');
+    const r = fakeRedis({ 'live-runner:heartbeat:me': 123 }), none = {};
+    expect(await isOwner(r, 'other', none)).toBe('unknown'); expect(r.m.has(OWNER_KEY)).toBe(false);
+    expect(await isOwner(r, 'me', none)).toBe('yes'); r.m.delete('live-runner:heartbeat:me');
+    expect(await isOwner(r, 'me', none)).toBe('yes'); expect(await isOwner(r, 'other', none)).toBe('no');
+    expect(await isOwner(r, 'me', { runnerId: 'someone' })).toBe('no'); expect(await isOwner(r, 'someone', { runnerId: 'someone' })).toBe('yes');
+  });
+  it('SUPABASE_PROFILE_ID 符合就是本人，Redis 壞了也認得；不符合還是照 Redis 判斷', async () => {
+    const broken = { get: async () => { throw new Error('x'); }, set: async () => { throw new Error('x'); } } as never;
+    expect(await isOwner(broken, 'me', { profileId: 'me' })).toBe('yes'); expect(await isOwner(null, 'me', { profileId: 'me' })).toBe('yes');
+    await expect(isOwner(broken, 'other', { profileId: 'me' })).rejects.toThrow(); expect(await isOwner(null, 'other', { profileId: 'me' })).toBe('unknown');
+    const r = fakeRedis({ [OWNER_KEY]: 'me' });
+    expect(await isOwner(r, 'other', { profileId: 'old' })).toBe('no'); expect(await isOwner(r, 'me', { profileId: 'old' })).toBe('yes');
+    expect(await isOwner(r, '', {})).toBe('no');
   });
 });
 

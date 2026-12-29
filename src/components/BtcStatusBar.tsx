@@ -1,6 +1,6 @@
 'use client';
 import { useEffect, useState, useCallback } from 'react';
-import { useStore } from '@/store/useStore';
+import { appFetch } from '@/lib/appFetch';
 
 interface Scan {
   btcRegime: string;
@@ -24,8 +24,7 @@ export function BtcStatusBar() {
 
   const fetchStatus = useCallback(async () => {
     try {
-      const secret = useStore.getState().webhookSecret;
-      const res  = await fetch('/api/scan-status', { headers: secret ? { 'x-webhook-secret': secret } : {} });
+      const res  = await appFetch('/api/scan-status');
       const data = await res.json();
       if (data.scan) setScan(data.scan);
     } catch { /* keep stale */ }
