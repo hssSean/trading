@@ -96,7 +96,7 @@ describe('存取和通知', () => {
   const setup = async (o: Partial<Deps> = {}) => { const r = mem(); let now = NOW0 + 60_000; const sent: { title: string; body: string }[] = []; await saveConfig(r, cfg()); const d = feed({ AAAUSDT: drop, BBBUSDT: drop }, () => now, o); return { r, sent, d, at: (t: number) => { now = t; }, run: () => runAlerts(r, d, now, async p => { sent.push(p); }) }; };
   it('一個整點只通知一次，單子和圖都存起來', async () => {
     const s = await setup(); await s.run(); await s.run(); expect(s.sent).toHaveLength(1);
-    const l = await readList(s.r); expect(l).toHaveLength(2); expect(l.filter(a => a.sentAt)).toHaveLength(1); expect((await readChart(s.r, l[0].id))!.bars).toHaveLength(30); expect((await readStatus(s.r))!.lastScan).toBe(NOW0 + 60_000);
+    const l = await readList(s.r); expect(l).toHaveLength(2); expect(l.filter(a => a.sentAt)).toHaveLength(1); expect((await readChart(s.r, l[0].id))!.bars).toHaveLength(30); expect(await readStatus(s.r)).toMatchObject({ lastScan: NOW0 + 60_000, done: [NOW0] });
   });
   it('抓不到行情就記錯誤、下一分鐘再試；過 40 分鐘就等下一個整點', async () => {
     let bad = true; const s = await setup({ tickers: async () => { if (bad) throw new Error('斷線'); return new Map([['AAAUSDT', { last: 95, q24: 9 }]]); } });
@@ -127,6 +127,7 @@ describe('存取和通知', () => {
     const s = await setup(); await s.run(); const a = (await readList(s.r))[0];
     expect((await setMine(s.r, a.id, a.stop * 1.01, NOW0)).reason).toContain('停損'); expect((await setMine(s.r, '沒有', 1, NOW0)).a).toBeUndefined();
     await setMine(s.r, a.id, a.ref, NOW0); const m = (await setMine(s.r, a.id, a.ref, NOW0 + HOUR, a.ref - (a.stop - a.ref))).a!.mine!; expect(m.state).toBe('manual'); expect(m.r!).toBeGreaterThan(0.9); expect(m.r!).toBeLessThan(1); expect(m.at).toBe(NOW0);
+    await setMine(s.r, a.id, null, NOW0); await setMine(s.r, a.id, a.ref, NOW0, undefined, 7); await setMine(s.r, a.id, a.ref, NOW0 + 1); expect((await readList(s.r))[0].mine).toMatchObject({ u: 7, at: NOW0 }); await setMine(s.r, a.id, a.ref, NOW0 + 1, undefined, 8); s.at(NOW0 + 2 * HOUR + 60_000); await s.run(); expect((await readList(s.r)).find(x => x.id === a.id)!.mine!.u).toBe(8);
     await setMine(s.r, a.id, null, NOW0); expect((await readList(s.r))[0].mine).toBeUndefined();
   });
   it('設定亂填不收，壞值不蓋掉原本的', async () => {

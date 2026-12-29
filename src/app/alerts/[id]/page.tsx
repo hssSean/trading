@@ -7,6 +7,7 @@ import { appFetch } from '@/lib/appFetch';
 import { usePriceStore } from '@/store/usePriceStore';
 import type { AlertsResp } from '@/lib/alerts/types';
 import { tpFrom } from '@/lib/alerts/scan';
+import { fu, level, perTrade } from '@/lib/alerts/risk';
 import { TF_TEXT, canEnter, fmtQty, fp, left, oddsText, plan } from '@/lib/alerts/view';
 import { AlertChart } from '@/components/alerts/AlertChart';
 import { END } from '@/components/alerts/AlertRow';
@@ -34,15 +35,18 @@ export default function AlertPage() {
   const id = decodeURIComponent(String(useParams().id));
   const { data, error, loading, reload } = useS3Api<AlertsResp>(`/api/alerts?id=${encodeURIComponent(id)}`, 60_000);
   const a = data?.alerts[0] ?? null, now = useNow(5_000), setExtra = usePriceStore(s => s.setExtraSymbols), tick = usePriceStore(s => (a ? s.prices[a.sym]?.price : 0)) || null;
-  const [entryS, setEntry] = useState(''), [loseS, setLose] = useState(''), [levS, setLev] = useState(''), [exitS, setExit] = useState(''), [msg, setMsg] = useState(''), [busy, setBusy] = useState(false);
+  const [entryS, setEntry] = useState(''), [loseS, setLose] = useState(''), [levS, setLev] = useState(''), [exitS, setExit] = useState(''), [riskS, setRisk] = useState(''), [msg, setMsg] = useState(''), [busy, setBusy] = useState(false);
   useEffect(() => { if (a) setExtra([a.sym]); }, [a?.sym, setExtra]);   // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { try { const s = JSON.parse(localStorage.getItem(KEY) ?? '{}'); if (s.lose) setLose(s.lose); if (s.lev) setLev(s.lev); } catch { /* 沒存過 */ } }, []);
+  const per = data?.prefs.risk.per;
+  useEffect(() => { if (per) setLose(x => x || String(per)); }, [per]);
+  useEffect(() => { const m = a?.mine; setRisk(m?.u ? String(m.u) : ''); }, [a?.mine?.u]);   // eslint-disable-line react-hooks/exhaustive-deps
   const remember = (lose: string, lev: string) => { setLose(lose); setLev(lev); try { localStorage.setItem(KEY, JSON.stringify({ lose, lev })); } catch { /* 存不了就下次再填 */ } };
 
   if (!a) return <div><Back />{loading && <Loading />}{error && <ErrorBox text={error} />}</div>;
   const s = canEnter(a, tick, now), typed = num(entryS), entry = a.mine?.px ?? typed ?? (s.go === 'ok' && tick ? tick : a.ref), tp = tpFrom(a, entry), wrong = a.side * (entry - a.stop) <= 0;
   const p = plan(a, entry, num(loseS) ?? 0, num(levS), COST), swPct = Math.abs(1 - a.stop / entry) * 100;
-  const post = async (mine: { px: number | null; exit?: number }, done: string) => {
+  const post = async (mine: { px: number | null; exit?: number; u?: number }, done: string) => {
     setBusy(true); setMsg('');
     try {
       const j = await (await appFetch('/api/alerts', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ mine: { id: a.id, ...mine } }) })).json();
@@ -50,6 +54,8 @@ export default function AlertPage() {
     } catch { setMsg('連不上，再試一次'); } finally { setBusy(false); }
   };
   const m = a.mine, runR = m?.state === 'open' && tick ? a.side * (tick / m.px - 1) / Math.abs(1 - a.stop / m.px) : null;
+  // 加上這一單，全部碰到停損一共虧多少
+  const rp = data!.prefs.risk, o = data?.others ?? { n: 0, u: 0, unknown: 0 }, lose = num(loseS), tot = lose ? level(o.u + lose, o.n + 1, rp) : null, room = tot?.limit != null ? tot.limit - o.u : null, advise = perTrade(rp, data?.risk?.many);
   const good = s.go === 'ok', mayEnter = !m && (a.state === 'open' || a.test);
   return (
     <div>
@@ -96,9 +102,9 @@ export default function AlertPage() {
       <Section title="K 線圖" right={TF_TEXT[a.chart.tf] ?? a.chart.tf}><AlertChart a={a} entry={wrong ? a.ref : entry} tp={wrong ? a.tp : tp} /></Section>
       {mayEnter && s.go !== 'done' && s.go !== 'late' && (
         <Section title="算要下多少">
-          {(data?.same?.mine ?? 0) > 0 ? <p className="text-fs-body font-bold leading-[1.7] mb-1">你還有 {data!.same!.mine} 單也在{a.side > 0 ? '做多' : '做空'}，行情反過來會一起賠，這單可以下少一點。</p>
-            : (data?.same?.all ?? 0) >= 3 ? <Note className="mb-1">現在還有 {data!.same!.all} 張推薦單也是{a.side > 0 ? '做多' : '做空'}，通常會一起賺、一起賠，不用每張都下。</Note> : null}
-          <Field label="碰到停損時，最多願意虧多少" unit="U" hint="自己填，例如 5" value={loseS} onChange={v => remember(v, levS)} />
+          {(data?.same?.mine ?? 0) > 0 ? <p className="text-fs-body font-bold leading-[1.7] mb-1">你還有 {data!.same!.mine} 單也在{a.side > 0 ? '做多' : '做空'}，行情反過來會一起賠，看一下下面的合計。</p>
+            : (data?.same?.all ?? 0) >= 3 ? <Note className="mb-1">現在還有 {data!.same!.all} 張推薦單也是{a.side > 0 ? '做多' : '做空'}，通常會一起賺、一起賠，每張下小一點。</Note> : null}
+          <Field label="碰到停損時，最多願意虧多少" unit="U" hint={advise ? `建議最多 ${fu(advise)}` : '自己填，例如 5'} value={loseS} onChange={v => remember(v, levS)} />
           <Field label="用幾倍槓桿（可以不填）" unit="倍" value={levS} onChange={v => remember(loseS, v)} />
           <Field label="打算進場的價格（可以不填）" unit="" hint={`不填就用 ${fp(entry)}`} value={entryS} onChange={setEntry} />
           {wrong ? <p className="text-fs-body font-bold mt-2">這個進場價已經超過停損 {fp(a.stop)} 了，檢查一下。</p> : p ? (
@@ -107,6 +113,12 @@ export default function AlertPage() {
               <p className="num font-black text-fs-hero leading-none">{p.notional.toFixed(1)}U</p>
               <div className="mt-3"><KV items={[['數量', `${fmtQty(p.qty)} ${coin(a.sym)}`], ...(p.margin != null ? [['要準備的保證金', `${p.margin.toFixed(1)}U`] as [string, string]] : []), ['碰到停損', `約虧 ${p.loss.toFixed(2)}U`], ['碰到停利', `約賺 ${p.gain.toFixed(2)}U`]]} /></div>
               {p.warn && <p className="text-fs-body font-bold mt-3">{p.warn}</p>}
+              {tot && (o.n > 0 || rp.capital) && (
+                <div className="mt-3 border-t border-hair pt-3">
+                  <p className="text-fs-body leading-[1.7]">{o.n ? `加上你手上的 ${o.n} 單，全部碰到停損` : '這單碰到停損'}一共虧 <b className="num">{fu(tot.u)}U</b>{tot.pct != null ? `，資金的 ${tot.pct.toFixed(1)}%` : ''}。{o.unknown ? `有 ${o.unknown} 單沒填金額，沒算進去。` : ''}</p>
+                  {tot.over && <p role="status" className="text-fs-body font-bold leading-[1.7]">超過你設的 {rp.maxPct}% 了。{room! > 0 ? `這單最多虧 ${fu(room!)}U 才在上限內。` : '你手上的單已經到上限，這單先不要下，或先把別單減小。'}</p>}
+                </div>
+              )}
               <Note className="mt-2">已經算進手續費。快速跳價時，實際可能虧得比這個多。</Note>
             </div>
           ) : <Note className="mt-1">填了願意虧的金額，這裡就會算出要下多少。</Note>}
@@ -116,11 +128,14 @@ export default function AlertPage() {
         {mayEnter && !a.test && (<>
           <p className="text-fs-body leading-[1.7]">在 BingX 下完單後按這裡，App 會幫你追到結束，算你自己的成績。這不會下單。</p>
           <Field label="實際成交價" unit="" hint={fp(entry)} value={entryS} onChange={setEntry} />
-          <div className="mt-3"><Btn disabled={busy || wrong} onClick={() => post({ px: entry }, '記好了')}>我進場了，價格 {fp(entry)}</Btn></div>
+          <Field label="碰到停損約虧多少（算總風險用）" unit="U" value={loseS} onChange={v => remember(v, levS)} />
+          <div className="mt-3"><Btn disabled={busy || wrong} onClick={() => post({ px: entry, ...(lose ? { u: lose } : {}) }, '記好了')}>我進場了，價格 {fp(entry)}</Btn></div>
         </>)}
         {a.test && <Note>測試單不能記進場。</Note>}
         {!m && !mayEnter && <Note>這張單已經結束，不能再記進場。</Note>}
         {m?.state === 'open' && (<>
+          <Field label="碰到停損約虧多少（算總風險用）" unit="U" value={riskS} onChange={setRisk} />
+          {num(riskS) && num(riskS) !== m.u ? <Btn disabled={busy} onClick={() => post({ px: m.px, u: num(riskS)! }, '記好了')}>存這個金額</Btn> : null}
           <Field label="自己先出場了？填出場價" unit="" value={exitS} onChange={setExit} />
           <div className="flex flex-wrap gap-2 mt-1"><Btn disabled={busy || !num(exitS)} onClick={() => post({ px: m.px, exit: num(exitS)! }, '記好了')}>我出場了</Btn></div>
         </>)}

@@ -1,8 +1,10 @@
-// 收推薦單的私人設定（規則、名稱、說明）。{op:'status'} 回掃描有沒有正常（不帶單子內容），{op:'test'} 送一則測試通知。只收私人 repo 的 GitHub Actions 送來的，身分用 GitHub 簽的短效證明，跟 books/ingest 同一套。
+// 收推薦單的私人設定（規則、名稱、說明）。{op:'status'} 回掃描有沒有正常（不帶單子內容），{op:'test'} 送一則測試通知，
+// {op:'watch'} 檢查掃描有沒有停（停了就通知本人），{op:'export'} 給每週比成績用的單子和結果（只回給私人 repo）。只收私人 repo 的 GitHub Actions 送來的，身分用 GitHub 簽的短效證明，跟 books/ingest 同一套。
 import { NextRequest, NextResponse } from 'next/server';
 import { getRedisOrNull } from '@/lib/apiAuth';
 import { checkGithubToken, ISSUER, type Jwk } from '@/lib/books/ghOidc';
 import { probe, readConfig, readList, readPrefs, readStatus, saveConfig, sendTest } from '@/lib/alerts/store';
+import { watch } from '@/lib/alerts/health';
 import { liveDeps } from '@/lib/alerts/deps';
 import { sendWebPushToUser } from '@/lib/webpush';
 
@@ -30,6 +32,15 @@ export async function POST(req: NextRequest) {
     if (op === 'status') {
       const [c, l, p, st, pr] = await Promise.all([readConfig(redis), readList(redis), readPrefs(redis), readStatus(redis), probe(redis)]), sent = l.filter(a => a.sentAt && !a.test);
       return NextResponse.json({ ok: true, version: c?.version ?? null, rules: c?.rules.length ?? 0, push: p.push, status: st, probe: pr, alerts: l.length, sent: sent.length, lagMin: sent.slice(0, 5).map(a => Math.round((a.sentAt! - a.ts) / 6000) / 10), owner: !!me });
+    }
+    if (op === 'watch') {
+      if (!me) return NextResponse.json({ ok: false, reason: '沒有設定本人帳號' }, { status: 500 });
+      return NextResponse.json({ ok: true, ...await watch(redis, Date.now(), async p => (await sendWebPushToUser(me, p)).some(x => x.ok)) });
+    }
+    if (op === 'export') {
+      const [l, p, st, c] = await Promise.all([readList(redis), readPrefs(redis), readStatus(redis), readConfig(redis)]);
+      return NextResponse.json({ ok: true, at: Date.now(), version: c?.version ?? null, prefs: { push: p.push, off: p.off, quiet: p.quiet }, status: st,
+        alerts: l.filter(a => !a.test).map(({ chart: _c, why: _w, record: _r, odds: _o, mine, ...a }) => ({ ...a, mine: mine ? { ...mine, u: undefined } : undefined })) });
     }
     if (op === 'test') {
       if (!me) return NextResponse.json({ ok: false, reason: '沒有設定本人帳號' }, { status: 500 });

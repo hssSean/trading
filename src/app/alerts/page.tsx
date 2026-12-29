@@ -6,6 +6,7 @@ import { appFetch } from '@/lib/appFetch';
 import { usePriceStore } from '@/store/usePriceStore';
 import type { AlertPrefs, AlertsResp } from '@/lib/alerts/types';
 import { TF_TEXT, left, oddsText, tally } from '@/lib/alerts/view';
+import { RiskBox } from '@/components/alerts/RiskBox';
 import { AlertRow } from '@/components/alerts/AlertRow';
 import { Btn, KV, Note, Section, Tabs, sgn, tone } from '@/components/paper/ui';
 import { Empty, ErrorBox, Loading, PageHeader, fmtT } from '@/components/s3/ui';
@@ -68,24 +69,26 @@ export default function AlertsPage() {
   };
 
   const st = data?.status, price = (s: string) => prices[s]?.price || null, noRules = !!data && !data.rules.length;
-  const stale = !!st?.lastScan && !!data && data.now - st.lastScan > 100 * 60_000;
+  const h = data?.health, down = h?.state === 'down', err = !!st?.error && (st.errorAt ?? 0) > (st.lastScan ?? 0);
   const lag = g.lag.length ? g.lag.reduce((x, y) => x + y, 0) / g.lag.length : null;
   const next = Math.floor(now / 3_600_000 + 1) * 3_600_000;
   const both = [...g.live, ...g.run].filter(a => !a.test), up = both.filter(a => a.side > 0).length, big = Math.max(up, both.length - up);
   const list = tab === 'done' ? g.done : g.muted;
   return (
     <div>
-      <PageHeader title={!data ? '讀取推薦單中…' : noRules ? '規則還沒放進來，所以還不會有推薦單' : g.live.length ? `現在有 ${g.live.length} 張推薦單可以看` : '現在沒有推薦單，有的時候會通知你'}
-        sub={data && !noRules ? `每個整點收盤後檢查一次，下一次大約 ${left(next - now)}後。這裡只通知，要不要下單、下多少都由你決定。` : undefined} />
+      <PageHeader title={!data ? '讀取推薦單中…' : noRules ? '規則還沒放進來，所以還不會有推薦單' : down ? '檢查停了，現在有單也不會通知你' : g.live.length ? `現在有 ${g.live.length} 張推薦單可以看` : '現在沒有推薦單，有的時候會通知你'}
+        sub={data && !noRules && !down ? `每個整點收盤後檢查一次，下一次大約 ${left(next - now)}後。這裡只通知，要不要下單、下多少都由你決定。` : undefined} />
       {loading && !data && <Loading />}
       {error && <ErrorBox text={error} />}
-      {(stale || (st?.error && (st.errorAt ?? 0) > (st.lastScan ?? 0))) && <ErrorBox text={`最近一次檢查沒有成功${st?.error ? `（${st.error}）` : ''}，這段時間可能漏單。上次成功是 ${fmtT(st?.lastScan)}。`} />}
+      {down ? <ErrorBox text={`上次檢查成功是 ${fmtT(st?.lastScan)}，之後的單都沒有看到。${err ? `原因：抓行情失敗（${st!.error}）。` : '原因：排程沒有來。'}恢復後會通知你。`} />
+        : err && <ErrorBox text={`剛剛那次檢查沒有成功（${st!.error}），會再試。上次成功是 ${fmtT(st?.lastScan)}。`} />}
       {st?.pushFail && prefs?.push && <ErrorBox text={`${fmtT(st.pushFail)} 的通知沒有送到手機。請到設定頁把手機推播關掉再開一次，再回來送一則測試通知。`} />}
       {data && (
         <>
-          {big >= 3 && <p className="bg-card rounded-card p-4 mb-3 text-fs-body leading-[1.7]"><b>現在 {both.length} 張裡有 {big} 張是{up === big ? '做多' : '做空'}。</b>同方向的單通常一起賺、一起賠，等於押同一邊。不用每張都下，或是每張下少一點。</p>}
+          {big >= 3 && <p className="bg-card rounded-card p-4 mb-3 text-fs-body leading-[1.7]"><b>現在 {both.length} 張裡有 {big} 張是{up === big ? '做多' : '做空'}。</b>同方向的單通常一起賺、一起賠，等於押同一邊。想全跟，就每張下小一點，下面有幫你算。</p>}
           {g.live.length > 0 && <Section title="現在可以看的單">{g.live.map(a => <AlertRow key={a.id} a={a} price={price(a.sym)} now={now} mode="live" />)}</Section>}
           {g.run.length > 0 && <Section title="還在進行的單" right="照現價算">{g.run.map(a => <AlertRow key={a.id} a={a} price={price(a.sym)} now={now} mode="run" />)}</Section>}
+          {prefs && !noRules && <RiskBox data={data} risk={prefs.risk} busy={busy} onSave={r => save({ risk: r })} />}
           <Section title="上線後的成績">
             <div className="grid grid-cols-2 gap-4"><Score label="你記的單" t={tally((data.alerts).map(a => a.test ? undefined : a.mine?.r))} /><Score label="所有推薦單" t={tally(g.done.map(a => a.r))} /></div>
             <Note className="mt-3">R 是「碰到停損會虧的金額」的倍數，已扣手續費。「所有推薦單」是假設訊號一出來就進場，你手動會晚一點，結果會比較差。</Note>
@@ -99,9 +102,17 @@ export default function AlertsPage() {
           </Section>
           {prefs && (
             <Section title="通知設定" id="settings">
-              <Switch on={prefs.push} label="有推薦單時通知手機" sub="關掉後，單子還是會出現在這一頁。" onChange={v => save({ push: v })} busy={busy} />
+              <Switch on={prefs.push} label="有推薦單時通知手機" sub="關掉後，單子還是會出現在這一頁，檢查停掉也不會通知。" onChange={v => save({ push: v })} busy={busy} />
               <Switch on={prefs.results} label="我記的單結束時也通知" onChange={v => save({ results: v })} busy={busy} />
-              <Switch on={!!prefs.quiet} label="睡覺時間不要吵" sub={prefs.quiet ? '這段時間的單不會通知，也不會補通知。' : undefined} onChange={v => save({ quiet: v ? [0, 8] : null })} busy={busy} />
+              <Switch on={prefs.daily !== null} label="每天報一次平安" sub="告訴你過去一天檢查了幾次、出了幾張單。檢查停掉會馬上另外通知，跟這個開關無關。" onChange={v => save({ daily: v ? 9 : null })} busy={busy || !prefs.push} />
+              {prefs.daily !== null && (
+                <label className="flex items-center gap-2 py-3 border-b border-hair text-fs-body">每天
+                  <select value={prefs.daily} disabled={busy} onChange={e => save({ daily: +e.target.value })} className="min-h-[44px] px-3 rounded-ctl bg-page text-t1 num text-fs-body">
+                    {HOURS.map(x => <option key={x} value={x}>{String(x).padStart(2, '0')}:00</option>)}
+                  </select>報平安
+                </label>
+              )}
+              <Switch on={!!prefs.quiet} label="睡覺時間不要吵" sub={prefs.quiet ? '這段時間的單不會通知，也不會補通知。平安和檢查停掉的通知，會等這段時間過了再送。' : undefined} onChange={v => save({ quiet: v ? [0, 8] : null })} busy={busy} />
               {prefs.quiet && (
                 <div className="flex items-center gap-2 py-3 border-b border-hair text-fs-body">
                   {([0, 1] as const).map(i => (
@@ -126,8 +137,10 @@ export default function AlertsPage() {
               {data.notes.map(n => <Note key={n} className="mt-3">{n}</Note>)}
             </Section>
           )}
-          <Section title="檢查狀況">
-            <KV items={[['上次檢查', fmtT(st?.lastScan)], ['看了幾個幣', st?.coins ? `${st.coins} 個` : '—'], ['收盤到通知', lag == null ? '還沒有資料' : `平均 ${lag.toFixed(1)} 分鐘`]]} />
+          <Section title="檢查狀況" id="health" right={h?.state === 'ok' ? '正常' : down ? '停了' : undefined}>
+            <KV items={[...(h?.total ? [[h.total >= 24 ? '過去一天' : '開始記錄後', `${h.total} 次成功 ${h.ok} 次`] as [string, string]] : []), ['上次檢查', fmtT(st?.lastScan)], ['看了幾個幣', st?.coins ? `${st.coins} 個` : '—'], ['收盤到通知', lag == null ? '還沒有資料' : `平均 ${lag.toFixed(1)} 分鐘`]]} />
+            {!!h?.missed.length && <p className="num text-fs-body leading-[1.7] mt-2">漏掉的整點：{h.missed.map(fmtT).join('、')}</p>}
+            <Note className="mt-2">整個網站或手機推播壞掉的時候，通知也送不出來。所以有開每天報平安的話，時間到了沒收到，就是該來看一下。</Note>
           </Section>
         </>
       )}

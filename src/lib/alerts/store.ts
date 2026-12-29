@@ -7,7 +7,7 @@ import { DEFAULT_PREFS, type Alert, type AlertConfig, type AlertPrefs, type Aler
 
 const K = { cfg: 'alerts:config', prep: 'alerts:prep', list: 'alerts:list', prefs: 'alerts:prefs', status: 'alerts:status', hour: 'alerts:hour', lock: 'alerts:lock', chart: (id: string) => `alerts:chart:${id}` };
 export type Store = Pick<Redis, 'get' | 'set' | 'del'>;
-type Push = (p: { title: string; body: string; tag: string; url: string }) => Promise<unknown>;   // 回 false＝沒有任何手機收到
+export type Push = (p: { title: string; body: string; tag: string; url: string }) => Promise<unknown>;   // 回 false＝沒有任何手機收到
 const KEEP = 400, CHART_DAYS = 45;
 
 const zip = (x: unknown) => gzipSync(JSON.stringify(x)).toString('base64');
@@ -16,7 +16,7 @@ async function readZ<T>(r: Store, k: string): Promise<T | null> { const s = awai
 
 export const readConfig = (r: Store) => readZ<AlertConfig>(r, K.cfg);
 export const readList = async (r: Store) => (await readZ<Alert[]>(r, K.list)) ?? [];
-export const readPrefs = async (r: Store): Promise<AlertPrefs> => ({ ...DEFAULT_PREFS, ...((await r.get<Partial<AlertPrefs>>(K.prefs)) ?? {}) });
+export const readPrefs = async (r: Store): Promise<AlertPrefs> => { const p = (await r.get<Partial<AlertPrefs>>(K.prefs)) ?? {}; return { ...DEFAULT_PREFS, ...p, risk: { ...DEFAULT_PREFS.risk, ...(p.risk ?? {}) } }; };
 export const readStatus = (r: Store) => r.get<AlertStatus>(K.status);
 export const readChart = (r: Store, id: string) => readZ<Alert['chart']>(r, K.chart(id));
 const EMPTY: Alert['chart'] = { tf: '', bars: [], lines: [] };
@@ -31,6 +31,7 @@ export function badConfig(x: unknown): string | null {
   try {
     const run = (e: Expr | undefined) => { if (e !== undefined) evalExpr(e, x0 as never); };
     Object.values(c.prep).forEach(run); run(c.universe); Object.values(c.share).forEach(s => { run(s.at); run(s.of); });
+    if (c.risk && !(c.risk.many >= 1)) return '總風險的張數不對';
     const ids = new Set<string>();
     for (const q of c.rules) {
       if (!/^[A-Za-z0-9]+$/.test(q.id) || ids.has(q.id) || !(q.side === 1 || q.side === -1) || !['1h', '4h', '12h'].includes(q.tf) || !c.groups[q.group]) return `規則 ${q.id} 不對`;
@@ -50,15 +51,18 @@ export async function saveConfig(r: Store, raw: unknown): Promise<{ ok: boolean;
 }
 export async function savePrefs(r: Store, p: Partial<AlertPrefs>): Promise<AlertPrefs> {
   const old = await readPrefs(r), hr = (x: unknown) => typeof x === 'number' && Number.isInteger(x) && x >= 0 && x < 24;
+  const u = (x: unknown, was: number | null) => (x === null ? null : typeof x === 'number' && Number.isFinite(x) && x > 0 && x < 1e9 ? x : was), k = (p.risk ?? {}) as Partial<AlertPrefs['risk']>;
   const next: AlertPrefs = {
     push: typeof p.push === 'boolean' ? p.push : old.push, results: typeof p.results === 'boolean' ? p.results : old.results,
     off: Array.isArray(p.off) ? p.off.filter(x => typeof x === 'string').slice(0, 50) : old.off,
     quiet: p.quiet === null ? null : Array.isArray(p.quiet) && hr(p.quiet[0]) && hr(p.quiet[1]) ? [p.quiet[0], p.quiet[1]] : old.quiet,
+    daily: p.daily === null ? null : hr(p.daily) ? p.daily as number : old.daily,
+    risk: { capital: u(k.capital, old.risk.capital), per: u(k.per, old.risk.per), maxPct: typeof k.maxPct === 'number' && k.maxPct >= 0.5 && k.maxPct <= 100 ? k.maxPct : old.risk.maxPct },
   };
   await r.set(K.prefs, next); return next;
 }
 /** 記自己的進場價；exit 有值＝自己先出場了；px 是 null＝取消這筆紀錄 */
-export async function setMine(r: Store, id: string, price: number | null, now: number, exit?: number): Promise<{ a?: Alert; reason?: string }> {
+export async function setMine(r: Store, id: string, price: number | null, now: number, exit?: number, u?: number): Promise<{ a?: Alert; reason?: string }> {
   const list = await readList(r), a = list.find(x => x.id === id);
   if (!a) return { reason: '找不到這張單' };
   if (price === null) delete a.mine;
@@ -66,6 +70,7 @@ export async function setMine(r: Store, id: string, price: number | null, now: n
     if (a.side * (price - a.stop) <= 0) return { reason: '這個進場價已經超過停損了，檢查一下數字' };
     const M5 = 300_000, cost = (await readConfig(r))?.cost ?? 0.001, keep = a.mine?.px === price ? a.mine : null;
     a.mine = keep ?? { px: price, at: now, checked: Math.ceil(now / M5) * M5, state: 'open' };
+    if (u != null) a.mine.u = u;
     if (exit != null) a.mine = { ...a.mine, state: 'manual', exitPx: exit, exitAt: now, r: rOf(a, price, exit, cost) };
   }
   await writeList(r, list); return { a };
@@ -102,10 +107,10 @@ export async function runAlerts(r: Store, d: Deps, now: number, push: Push): Pro
     const done = await track(cfg, d, all, now);
     if (done.changed) {
       const now2 = await readList(r), upd = new Map(done.list.map(a => [a.id, a]));   // 期間使用者可能剛記了進場價
-      await writeList(r, now2.map(a => { const u = upd.get(a.id); return u ? { ...u, mine: a.mine && u.mine && a.mine.px === u.mine.px && a.mine.state === 'open' ? u.mine : a.mine } : a; }));
+      await writeList(r, now2.map(a => { const u = upd.get(a.id); return u ? { ...u, mine: a.mine && u.mine && a.mine.px === u.mine.px && a.mine.state === 'open' ? { ...u.mine, u: a.mine.u } : a.mine } : a; }));
       if (prefs.push && prefs.results) for (const a of done.mine) await push(resultText(a));
     }
-    await r.set(K.status, { ...st, lastScan: now, coins: Object.keys(p.vals).length, ms: Date.now() - t0, error: undefined, startedAt: now, stage: '完成', pushFail: fail } satisfies AlertStatus);
+    await r.set(K.status, { ...st, lastScan: now, coins: Object.keys(p.vals).length, ms: Date.now() - t0, error: undefined, done: [...(st.done ?? []).filter(t => t !== close), close].slice(-200), startedAt: now, stage: '完成', pushFail: fail } satisfies AlertStatus);
     return { found: res.found.length, sent: pushed, tried: res.tried, failed: res.failed, closed: done.closed.length };
   } catch (e) {
     await r.set(K.status, { ...st, error: String(e).slice(0, 160), errorAt: now } satisfies AlertStatus);

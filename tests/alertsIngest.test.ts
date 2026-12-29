@@ -15,4 +15,13 @@ describe('推薦單設定入口', () => {
     expect((await call({ op: 'test' })).j).toEqual({ ok: true, sent: 1, devices: 2 }); expect(pushed).toHaveLength(1); expect(pushed[0]).toMatch(/^me:【測試】/);
     const { j } = await call({ op: 'status' }); expect(j).toMatchObject({ ok: true, rules: 0, alerts: 1, sent: 0 }); expect(JSON.stringify(j)).not.toMatch(/BTC|stop|測試單/);
   });
+  it('檢查有沒有停：停了通知本人；沒有證明不能用', async () => {
+    mem.set('alerts:status', { lastScan: Date.now() - 5 * 3_600_000 }); mem.set('alerts:prefs', { daily: null }); expect((await call({ op: 'watch' }, '')).s).toBe(401); expect(pushed).toEqual([]);
+    expect((await call({ op: 'watch' })).j).toEqual({ ok: true, state: 'down', told: 'down' }); expect(pushed[0]).toMatch(/^me:注意/); expect((await call({ op: 'watch' })).j.told).toBeNull(); expect(pushed).toHaveLength(1);
+  });
+  it('給每週比成績的匯出：沒有測試單、圖、個人金額和資金', async () => {
+    await call({ op: 'test' }); const { gzipSync, gunzipSync } = await import('node:zlib'), l = JSON.parse(gunzipSync(Buffer.from(mem.get('alerts:list') as string, 'base64')).toString());
+    mem.set('alerts:list', gzipSync(JSON.stringify([...l, { ...l[0], id: 'real', test: false, mine: { px: 1, u: 77.7, state: 'open' } }])).toString('base64')); mem.set('alerts:prefs', { risk: { capital: 12345 } });
+    expect((await call({ op: 'export' }, '')).s).toBe(401); const { s, j } = await call({ op: 'export' }); expect(s).toBe(200); expect(j.alerts).toHaveLength(1); expect(j.alerts[0]).toMatchObject({ id: 'real', mine: { px: 1 } }); expect(j.alerts[0].chart).toBeUndefined(); expect(JSON.stringify(j)).not.toMatch(/77\.7|12345/);
+  });
 });

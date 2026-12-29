@@ -57,6 +57,8 @@ export interface AlertConfig {
   /** 只通知這家交易所有的合約 */
   needBingx: boolean;
   notes?: string[];
+  /** 總風險：最多會同時有幾張、上限怎麼來的（畫面上的字） */
+  risk?: { many: number; note?: string };
 }
 
 export type AlertState = 'open' | 'win' | 'loss' | 'time';
@@ -77,10 +79,18 @@ export interface Alert {
   /** 名額不夠時的先後 */
   score?: number;
 }
-export interface Mine { px: number; at: number; checked: number; state: AlertState | 'manual'; exitPx?: number; exitAt?: number; r?: number }
-export interface AlertPrefs { push: boolean; off: string[]; quiet: [number, number] | null; results: boolean }
-export const DEFAULT_PREFS: AlertPrefs = { push: true, off: [], quiet: null, results: true };
+export interface Mine { px: number; at: number; checked: number; state: AlertState | 'manual'; exitPx?: number; exitAt?: number; r?: number;
+  /** 碰到停損約虧多少 U（使用者自己填的，含手續費） */
+  u?: number }
+/** 總風險：資金、每張打算虧多少（都是 U，沒填 = null）、全部碰到停損最多占資金幾 % */
+export interface RiskPrefs { capital: number | null; per: number | null; maxPct: number }
+export interface AlertPrefs { push: boolean; off: string[]; quiet: [number, number] | null; results: boolean;
+  /** 每天報平安的時間（台北幾點），null = 不報 */
+  daily: number | null; risk: RiskPrefs }
+export const DEFAULT_PREFS: AlertPrefs = { push: true, off: [], quiet: null, results: true, daily: 9, risk: { capital: null, per: null, maxPct: 5 } };
 export interface AlertStatus { lastScan: number | null; lastPrep: number | null; coins: number; error?: string; errorAt?: number; ms?: number;
+  /** 最近 200 個（8 天）檢查成功的整點 */
+  done?: number[];
   /** 最近一次開始掃（沒有掃完就看得出卡在哪） */
   startedAt?: number; stage?: string;
   /** 最近一次通知沒有送到任何手機 */
@@ -90,4 +100,9 @@ export interface AlertsResp {
   rules: { id: string; name: string; badge?: string; record?: string; odds?: Odds; side: number; tf: string; why: string }[]; notes: string[]; test: boolean;
   /** 還在進行、同方向的單（看單張時才有）：全部推薦／自己有進場的 */
   same?: { all: number; mine: number };
+  /** 別張有進場、還在進行的單（看單張時才有） */
+  others?: { n: number; u: number; unknown: number };
+  /** 最多會同時有幾張、上限怎麼來的（私人設定裡的字） */
+  risk?: { many: number; note?: string };
+  health: { state: 'ok' | 'down' | 'new'; ok: number; total: number; missed: number[] };
 }

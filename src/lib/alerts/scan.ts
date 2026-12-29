@@ -116,7 +116,8 @@ export async function scan(cfg: AlertConfig, d: Deps, p: Prep, close: number): P
   return { found: res.flatMap(x => x ?? []), tried: want.size, failed: res.filter(x => x === null).length };
 }
 
-const inQuiet = (q: [number, number] | null, t: number) => {
+/** 在不吵的時段嗎（台北時間） */
+export const inQuiet = (q: [number, number] | null, t: number) => {
   if (!q || q[0] === q[1]) return false;
   const h = Math.floor(t / HOUR + 8) % 24;       // 台北時間
   return q[0] < q[1] ? h >= q[0] && h < q[1] : h >= q[0] || h < q[1];
@@ -172,7 +173,7 @@ export function pushBatch(list: Alert[]): { title: string; body: string; tag: st
   if (list.length <= 3) return list.map(pushText);
   const names = (s: 1 | -1) => list.filter(a => a.side === s).map(a => a.sym.replace(/USDT$/, '')), L = names(1), S = names(-1);
   const show = (x: string[]) => (x.length > 6 ? `${x.slice(0, 6).join('、')} 等` : x.join('、'));
-  return [{ title: `有 ${list.length} 張新的推薦單`, body: [L.length ? `做多 ${L.length} 張：${show(L)}` : '', S.length ? `做空 ${S.length} 張：${show(S)}` : ''].filter(Boolean).join('\n') + '\n同方向的會一起賺賠，不用每張都下。', tag: `alerts-${list[0].ts}`, url: '/alerts' }];
+  return [{ title: `有 ${list.length} 張新的推薦單`, body: [L.length ? `做多 ${L.length} 張：${show(L)}` : '', S.length ? `做空 ${S.length} 張：${show(S)}` : ''].filter(Boolean).join('\n') + '\n同方向的會一起賺賠，每張下小一點。', tag: `alerts-${list[0].ts}`, url: '/alerts' }];
 }
 /** 推播的字 */
 export function pushText(a: Alert): { title: string; body: string; tag: string; url: string } {
