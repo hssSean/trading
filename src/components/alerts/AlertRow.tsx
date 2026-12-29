@@ -17,6 +17,7 @@ export function AlertRow({ a, price, now, mode }: { a: Alert; price: number | nu
         <span className="block text-fs-body-lg font-black leading-tight truncate">{coin(a.sym)}{a.test && <span className="text-fs-note font-bold">　測試</span>}</span>
         <span className="block text-text-s text-fs-note leading-snug">{a.name}・{fmtT(a.ts)}</span>
         {mode === 'live' && <span className={`block text-fs-body leading-snug font-bold ${s.go === 'ok' ? '' : 'text-text-s'}`}>{s.text}</span>}
+        {mode === 'live' && a.odds && <span className="block text-text-s text-fs-note leading-snug">回測勝率 {Math.round(a.odds.win)}%，賺 +{a.odds.avgWin.toFixed(1)}R／賠 −{Math.abs(a.odds.avgLoss).toFixed(1)}R</span>}
         {mode === 'muted' && <span className="block text-fs-note leading-snug">{a.muted}</span>}
       </span>
       <span className="shrink-0 text-right">

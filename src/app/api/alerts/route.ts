@@ -23,8 +23,11 @@ export async function GET(req: NextRequest) {
       same = { all: o.filter(x => x.state === 'open').length, mine: o.filter(x => x.mine?.state === 'open').length };
       alerts = [{ ...a, chart: (await readChart(r, id)) ?? a.chart }];
     }
+    // 成績和勝率用現在設定裡的，之前出的單也會跟著補上
+    const now = new Map((cfg?.rules ?? []).map(q => [q.id, q]));
+    alerts = alerts.map(a => { const q = now.get(a.rule); return q ? { ...a, record: q.record, odds: q.odds } : a; });
     const body: AlertsResp = { ok: true, same, now: Date.now(), alerts, prefs, status, test: !!cfg?.test, notes: cfg?.notes ?? [],
-      rules: (cfg?.rules ?? []).map(q => ({ id: q.id, name: q.name, badge: q.badge, record: q.record, side: q.side, tf: q.tf, why: (q.why[0] ?? '').replace(/\s*\{.+?\}/g, '') })) };
+      rules: (cfg?.rules ?? []).map(q => ({ id: q.id, name: q.name, badge: q.badge, record: q.record, odds: q.odds, side: q.side, tf: q.tf, why: (q.why[0] ?? '').replace(/\s*\{.+?\}/g, '') })) };
     return NextResponse.json(body);
   } catch { return no('推薦單暫時讀不到，晚點再試', 502); }
 }

@@ -6,6 +6,8 @@ export type Tf = '1h' | '4h' | '12h' | '1d';
 export interface Bars { t: number[]; o: number[]; h: number[]; l: number[]; c: number[]; qv: number[] }
 
 export interface ChartLine { label: string; at: Expr; kind: 'level' | 'curve' }
+/** 過去的勝率（%）和賺、賠的單平均幾 R，已扣成本。一定三個一起顯示，不只給勝率 */
+export interface Odds { win: number; avgWin: number; avgLoss: number }
 export interface AlertRule {
   id: string; name: string; short: string; badge?: string;
   /** 看哪個週期的收盤 */
@@ -35,6 +37,7 @@ export interface AlertRule {
   lines: ChartLine[]; chartBars: number;
   /** 過去回測的一句話（給畫面看） */
   record?: string;
+  odds?: Odds;
 }
 export interface AlertConfig {
   v: 1; version: string; test?: boolean;
@@ -65,7 +68,7 @@ export interface Alert {
   /** 超過這個價就不要追；反彈過這個價也先不要做 */
   chase: number; giveUp: number;
   validUntil: number; endAt: number; q24: number; bingx: boolean;
-  why: string[]; record?: string;
+  why: string[]; record?: string; odds?: Odds;
   chart: { tf: string; bars: [number, number, number, number, number][]; lines: { label: string; v?: number; pts?: [number, number][] }[] };
   state: AlertState; checked: number; exitAt?: number; exitPx?: number; r?: number;
   /** 使用者自己記的實際進場；之後自己往前追，停利照實際進場價重算 */
@@ -84,7 +87,7 @@ export interface AlertStatus { lastScan: number | null; lastPrep: number | null;
   pushFail?: number }
 export interface AlertsResp {
   ok: boolean; reason?: string; now: number; alerts: Alert[]; prefs: AlertPrefs; status: AlertStatus | null;
-  rules: { id: string; name: string; badge?: string; record?: string; side: number; tf: string; why: string }[]; notes: string[]; test: boolean;
+  rules: { id: string; name: string; badge?: string; record?: string; odds?: Odds; side: number; tf: string; why: string }[]; notes: string[]; test: boolean;
   /** 還在進行、同方向的單（看單張時才有）：全部推薦／自己有進場的 */
   same?: { all: number; mine: number };
 }

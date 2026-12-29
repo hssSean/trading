@@ -1,6 +1,6 @@
 // 推薦單畫面的計算：現在還能不能進、要下多少、倒數。全部是純函式。
 import { tpFrom } from './scan';
-import type { Alert } from './types';
+import type { Alert, Odds } from './types';
 
 export type Go = 'ok' | 'ran' | 'back' | 'late' | 'done' | 'wait';
 /** 現在還能不能照這張單進場 */
@@ -39,6 +39,8 @@ export function tally(rs: (number | undefined)[]): { n: number; avg: number; sum
   const sum = x.reduce((p, q) => p + q, 0);
   return { n: x.length, avg: sum / x.length, sum, win: x.filter(r => r > 0).length };
 }
+/** 勝率的寫法：賺賠大小一起寫，免得只看勝率 */
+export const oddsText = (o: Odds) => ({ win: `回測勝率 ${Math.round(o.win)}%`, size: `賺的單平均 +${o.avgWin.toFixed(1)}R，賠的單平均 −${Math.abs(o.avgLoss).toFixed(1)}R` });
 export const TF_TEXT: Record<string, string> = { '1h': '1 小時', '4h': '4 小時', '12h': '12 小時', '1d': '日線' };
 /** 顯示用價格：小數照大小給，不用科學記號 */
 export function fp(p: number | null | undefined): string {

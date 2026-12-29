@@ -78,7 +78,7 @@ export function checkOne(cfg: AlertConfig, r: AlertRule, sym: string, close: num
     id: `${r.id}-${sym}-${close / HOUR}`, rule: r.id, name: r.name, badge: r.badge, sym, side: r.side, tf: r.tf, ts: close, sentAt: null,
     ref, stop, tp: ref + r.rr * R, rr: r.rr, chase: ref + r.chaseR * R, giveUp: ref - 0.5 * R,
     validUntil: close + r.validMin * 60_000, endAt: close + r.holdH * HOUR, q24, bingx: p.bingx ? p.bingx.includes(sym) : true,
-    why: r.why.map(s => s.replace(/\{(.+?)\}/g, (_, k: string) => vars[k] ?? '—')), record: r.record,
+    why: r.why.map(s => s.replace(/\{(.+?)\}/g, (_, k: string) => vars[k] ?? '—')), record: r.record, odds: r.odds,
     chart: {
       tf: r.tf, bars: b.t.slice(from).map((t, i) => [t, b.o[from + i], b.h[from + i], b.l[from + i], b.c[from + i]]),
       lines: r.lines.map(l => { const s = evalExpr(l.at, x, memo); return l.kind === 'level' ? { label: l.label, v: s[n] } : { label: l.label, pts: b.t.slice(from).map((t, i) => [t, s[from + i]] as [number, number]).filter(q => Number.isFinite(q[1])) }; }),
@@ -179,7 +179,7 @@ export function pushText(a: Alert): { title: string; body: string; tag: string; 
   const hm = (t: number) => { const d = new Date(t + 8 * HOUR); return `${String(d.getUTCHours()).padStart(2, '0')}:${String(d.getUTCMinutes()).padStart(2, '0')}`; };
   return {
     title: `${a.test ? '【測試】' : ''}${a.side > 0 ? '做多' : '做空'} ${a.sym.replace(/USDT$/, '')}　${a.name}`,
-    body: `進場 ${px(a.ref)}｜停損 ${px(a.stop)}｜停利 ${px(a.tp)}\n${a.side > 0 ? '漲過' : '跌破'} ${px(a.chase)} 就不要追，${hm(a.validUntil)} 前有效`,
+    body: `進場 ${px(a.ref)}｜停損 ${px(a.stop)}｜停利 ${px(a.tp)}\n${a.side > 0 ? '漲過' : '跌破'} ${px(a.chase)} 就不要追，${hm(a.validUntil)} 前有效${a.odds ? `\n回測勝率 ${Math.round(a.odds.win)}%，賺平均 +${a.odds.avgWin.toFixed(1)}R、賠 −${Math.abs(a.odds.avgLoss).toFixed(1)}R` : ''}`,
     tag: `alert-${a.id}`, url: `/alerts/${a.id}`,
   };
 }

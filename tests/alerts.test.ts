@@ -104,6 +104,12 @@ describe('存取和通知', () => {
     bad = false; s.at(NOW0 + 120_000); await s.run(); expect(s.sent).toHaveLength(1); expect((await readStatus(s.r))!.error).toBeUndefined();
     s.at(NOW0 + HOUR + 41 * 60_000); expect(await s.run()).toBeNull();
   });
+  it('勝率：跟賺賠大小一起進單子和通知；壞值不收；沒有就不寫', async () => {
+    const c = cfg(); c.rules[0].odds = { win: 41.6, avgWin: 1.26, avgLoss: -0.81 }; expect(badConfig(c)).toBeNull();
+    const d = feed({ AAAUSDT: drop }, () => NOW0 + 60_000), a = (await scan(c, d, await buildPrep(c, d, NOW0 + 60_000), NOW0)).found[0]; expect(a.odds).toEqual(c.rules[0].odds);
+    expect(pushText(a).body).toContain('回測勝率 42%，賺平均 +1.3R、賠 −0.8R'); expect(pushText(A()).body).not.toContain('勝率');
+    c.rules[0].odds = { win: 0.4, avgWin: 1, avgLoss: 1 }; expect(badConfig(c)).toContain('勝率');
+  });
   it('通知沒送到手機會留下紀錄，送到就清掉', async () => {
     const s = await setup(); await runAlerts(s.r, s.d, NOW0 + 60_000, async () => false); expect((await readStatus(s.r))!.pushFail).toBe(NOW0 + 60_000);
     const t = await setup(); await t.r.set('alerts:status', { lastScan: 1, lastPrep: 1, coins: 1, pushFail: 5 }); await runAlerts(t.r, t.d, NOW0 + 60_000, async () => true); expect((await readStatus(t.r))!.pushFail).toBeUndefined();

@@ -7,7 +7,7 @@ import { appFetch } from '@/lib/appFetch';
 import { usePriceStore } from '@/store/usePriceStore';
 import type { AlertsResp } from '@/lib/alerts/types';
 import { tpFrom } from '@/lib/alerts/scan';
-import { TF_TEXT, canEnter, fmtQty, fp, left, plan } from '@/lib/alerts/view';
+import { TF_TEXT, canEnter, fmtQty, fp, left, oddsText, plan } from '@/lib/alerts/view';
 import { AlertChart } from '@/components/alerts/AlertChart';
 import { END } from '@/components/alerts/AlertRow';
 import { Btn, KV, Note, Section, SideBox, sgn, tone } from '@/components/paper/ui';
@@ -83,6 +83,12 @@ export default function AlertPage() {
         <div className="mt-3"><KV items={[['訊號出來時的價格', fp(a.ref)], ['走反了先不要進', `${a.side > 0 ? '低於' : '高於'} ${fp(a.giveUp)}`], ['最晚出場', fmtT(a.endAt)]]} /></div>
         <Note className="mt-2">停損不要動。進場價跟訊號價不一樣時，停利已經照你的進場價重算。價格是幣安的，跟 BingX 會差一點點。</Note>
       </Section>
+      {a.odds && (
+        <Section title={oddsText(a.odds).win} right="過去這個做法">
+          <p className="num text-fs-body leading-[1.7]">{oddsText(a.odds).size}。</p>
+          <Note className="mt-1">{a.odds.win < 50 ? '輸的次數比贏的多，是靠贏的時候賺比較多。' : '贏輸次數差不多，是靠贏的時候賺比較多。'}這是過去的平均，不是這一張會贏的機率。</Note>
+        </Section>
+      )}
       <Section title="為什麼進場">
         <ul className="text-fs-body leading-[1.8] space-y-1">{a.why.map(w => <li key={w} className="flex gap-2"><span aria-hidden>・</span><span>{w}</span></li>)}</ul>
         {a.record && <Note className="mt-3">{a.record}</Note>}
