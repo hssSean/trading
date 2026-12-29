@@ -1,8 +1,10 @@
-// 收推薦單的私人設定（規則、名稱、說明）。只收私人 repo 的 GitHub Actions 送來的，身分用 GitHub 簽的短效證明，跟 books/ingest 同一套。
+// 收推薦單的私人設定（規則、名稱、說明）。{op:'status'} 回掃描有沒有正常（不帶單子內容），{op:'test'} 送一則測試通知。只收私人 repo 的 GitHub Actions 送來的，身分用 GitHub 簽的短效證明，跟 books/ingest 同一套。
 import { NextRequest, NextResponse } from 'next/server';
 import { getRedisOrNull } from '@/lib/apiAuth';
 import { checkGithubToken, ISSUER, type Jwk } from '@/lib/books/ghOidc';
-import { saveConfig } from '@/lib/alerts/store';
+import { readConfig, readList, readPrefs, readStatus, saveConfig, sendTest } from '@/lib/alerts/store';
+import { liveDeps } from '@/lib/alerts/deps';
+import { sendWebPushToUser } from '@/lib/webpush';
 
 export const dynamic = 'force-dynamic';
 export const maxDuration = 20;
@@ -23,6 +25,19 @@ export async function POST(req: NextRequest) {
   const text = await req.text();
   if (text.length > 500_000) return NextResponse.json({ ok: false, reason: '太大' }, { status: 413 });
   let raw: unknown; try { raw = JSON.parse(text); } catch { return NextResponse.json({ ok: false, reason: '格式不對' }, { status: 400 }); }
+  const op = (raw as { op?: unknown } | null)?.op, me = process.env.SUPABASE_PROFILE_ID;
+  try {
+    if (op === 'status') {
+      const [c, l, p, st] = await Promise.all([readConfig(redis), readList(redis), readPrefs(redis), readStatus(redis)]), sent = l.filter(a => a.sentAt && !a.test);
+      return NextResponse.json({ ok: true, version: c?.version ?? null, rules: c?.rules.length ?? 0, push: p.push, status: st, alerts: l.length, sent: sent.length, lagMin: sent.slice(0, 5).map(a => Math.round((a.sentAt! - a.ts) / 6000) / 10), owner: !!me });
+    }
+    if (op === 'test') {
+      if (!me) return NextResponse.json({ ok: false, reason: '沒有設定本人帳號' }, { status: 500 });
+      let res: { ok: boolean }[] = [];
+      await sendTest(redis, liveDeps, Date.now(), async p => { res = await sendWebPushToUser(me, p); });
+      return NextResponse.json({ ok: true, sent: res.filter(x => x.ok).length, devices: res.length });
+    }
+  } catch (e) { return NextResponse.json({ ok: false, reason: String(e).slice(0, 120) }, { status: 502 }); }
   try { const s = await saveConfig(redis, raw); return NextResponse.json(s, { status: s.ok ? 200 : 409 }); }
   catch { return NextResponse.json({ ok: false, reason: '存不進去' }, { status: 502 }); }
 }
