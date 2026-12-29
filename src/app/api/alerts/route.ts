@@ -4,6 +4,7 @@ import { getRedisOrNull, requireOwner } from '@/lib/apiAuth';
 import { liveDeps } from '@/lib/alerts/deps';
 import { readChart, readConfig, readList, readPrefs, readStatus, savePrefs, sendTest, setMine } from '@/lib/alerts/store';
 import { health } from '@/lib/alerts/health';
+import { holdOf } from '@/lib/alerts/scan';
 import { mineRisk } from '@/lib/alerts/risk';
 import type { AlertsResp } from '@/lib/alerts/types';
 import { sendWebPushToUser } from '@/lib/webpush';
@@ -28,9 +29,9 @@ export async function GET(req: NextRequest) {
     }
     // 成績和勝率用現在設定裡的，之前出的單也會跟著補上
     const now = new Map((cfg?.rules ?? []).map(q => [q.id, q]));
-    alerts = alerts.map(a => { const q = now.get(a.rule); return q ? { ...a, record: q.record, odds: q.odds } : a; });
+    alerts = alerts.map(a => { const q = now.get(a.rule); return q ? { ...a, record: q.record, odds: q.odds, hold: holdOf(q) } : a; });
     const body: AlertsResp = { ok: true, same, others, risk: cfg?.risk, health: health(status, Date.now()), now: Date.now(), alerts, prefs, status, test: !!cfg?.test, notes: cfg?.notes ?? [],
-      rules: (cfg?.rules ?? []).map(q => ({ id: q.id, name: q.name, badge: q.badge, record: q.record, odds: q.odds, side: q.side, tf: q.tf, why: (q.why[0] ?? '').replace(/\s*\{.+?\}/g, '') })) };
+      rules: (cfg?.rules ?? []).map(q => ({ id: q.id, name: q.name, badge: q.badge, record: q.record, odds: q.odds, hold: holdOf(q), side: q.side, tf: q.tf, why: (q.why[0] ?? '').replace(/\s*\{.+?\}/g, '') })) };
     return NextResponse.json(body);
   } catch { return no('推薦單暫時讀不到，晚點再試', 502); }
 }

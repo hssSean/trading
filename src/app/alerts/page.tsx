@@ -6,6 +6,7 @@ import { appFetch } from '@/lib/appFetch';
 import { usePriceStore } from '@/store/usePriceStore';
 import type { AlertPrefs, AlertsResp } from '@/lib/alerts/types';
 import { TF_TEXT, left, oddsText, tally } from '@/lib/alerts/view';
+import { KIND, holdText } from '@/lib/alerts/scan';
 import { RiskBox } from '@/components/alerts/RiskBox';
 import { AlertRow } from '@/components/alerts/AlertRow';
 import { Btn, KV, Note, Section, Tabs, sgn, tone } from '@/components/paper/ui';
@@ -132,7 +133,7 @@ export default function AlertsPage() {
             <Section title="哪些做法會推薦">
               {data.rules.map(r => {
                 const on = !prefs.off.includes(r.id);
-                return <Switch key={r.id} on={on} busy={busy} label={`${r.name}${r.badge ? `（${r.badge}）` : ''}`} sub={`${r.side > 0 ? '做多' : '做空'}・看 ${TF_TEXT[r.tf] ?? r.tf} K 線${r.odds ? `\n${oddsText(r.odds).win}・${oddsText(r.odds).size}` : ''}${r.record ? `\n${r.record}` : ''}`} onChange={v => save({ off: v ? prefs.off.filter(x => x !== r.id) : [...prefs.off, r.id] })} />;
+                return <Switch key={r.id} on={on} busy={busy} label={`${r.name}${r.badge ? `（${r.badge}）` : ''}`} sub={`${r.side > 0 ? '做多' : '做空'}・看 ${TF_TEXT[r.tf] ?? r.tf} K 線${r.hold ? `\n${KIND[r.hold.kind]}，${holdText(r.hold)}` : ''}${r.odds ? `\n${oddsText(r.odds).win}・${oddsText(r.odds).size}` : ''}${r.record ? `\n${r.record}` : ''}`} onChange={v => save({ off: v ? prefs.off.filter(x => x !== r.id) : [...prefs.off, r.id] })} />;
               })}
               {data.notes.map(n => <Note key={n} className="mt-3">{n}</Note>)}
             </Section>

@@ -6,7 +6,7 @@ import { useS3Api } from '@/lib/s3s1/useS3Api';
 import { appFetch } from '@/lib/appFetch';
 import { usePriceStore } from '@/store/usePriceStore';
 import type { AlertsResp } from '@/lib/alerts/types';
-import { tpFrom } from '@/lib/alerts/scan';
+import { KIND, holdText, tpFrom } from '@/lib/alerts/scan';
 import { fu, level, perTrade } from '@/lib/alerts/risk';
 import { TF_TEXT, canEnter, fmtQty, fp, left, oddsText, plan } from '@/lib/alerts/view';
 import { AlertChart } from '@/components/alerts/AlertChart';
@@ -62,7 +62,7 @@ export default function AlertPage() {
       <Back />
       <div className="flex items-center gap-3 pb-3">
         <SideBox side={a.side} />
-        <div className="min-w-0"><p className="text-fs-h1 font-black leading-tight">{coin(a.sym)} {a.side > 0 ? '做多' : '做空'}</p><p className="text-text-s text-fs-body leading-snug">{a.name}{a.badge ? `（${a.badge}）` : ''}・{fmtT(a.ts)}</p></div>
+        <div className="min-w-0"><p className="text-fs-h1 font-black leading-tight">{coin(a.sym)} {a.side > 0 ? '做多' : '做空'}{a.hold && <span className="ml-2 align-middle inline-block px-3 leading-7 rounded-full border border-t1 text-fs-body font-bold">{KIND[a.hold.kind]}</span>}</p><p className="text-text-s text-fs-body leading-snug">{a.name}{a.badge ? `（${a.badge}）` : ''}・{fmtT(a.ts)}</p></div>
       </div>
       {a.test && <p className="bg-card rounded-card p-4 mb-3 font-bold text-fs-body">這是測試單，不要照著下單。</p>}
       {a.muted && <p className="bg-card rounded-card p-4 mb-3 text-fs-body">這張當時沒有通知你：{a.muted}。</p>}
@@ -86,6 +86,7 @@ export default function AlertPage() {
           <div><p className="text-text-s text-fs-note">停利（賺停損的 {a.rr} 倍）</p><Copy v={tp} /></div>
           <div><p className="text-text-s text-fs-note">不要追（{a.side > 0 ? '高於' : '低於'}這個價）</p><Copy v={a.chase} /></div>
         </div>
+        {a.hold && <p className="text-fs-body font-bold leading-[1.7] mt-3">{KIND[a.hold.kind]}：{holdText(a.hold)}。</p>}
         <div className="mt-3"><KV items={[['訊號出來時的價格', fp(a.ref)], ['走反了先不要進', `${a.side > 0 ? '低於' : '高於'} ${fp(a.giveUp)}`], ['最晚出場', fmtT(a.endAt)]]} /></div>
         <Note className="mt-2">停損不要動。進場價跟訊號價不一樣時，停利已經照你的進場價重算。價格是幣安的，跟 BingX 會差一點點。</Note>
       </Section>

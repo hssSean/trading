@@ -1,7 +1,7 @@
 // 推薦單掃描：每小時收盤後算一次，找到就回一張單。只讀公開行情、只通知，不下單。
 // 規則、名稱、說明都在私人設定裡（types.ts 的 AlertConfig）；這裡只負責照設定算。
 import { dedupe, evalExpr, linkTf, tfMs, type Ctx, type Expr } from './expr';
-import type { Alert, AlertConfig, AlertPrefs, AlertRule, Bars, Tf } from './types';
+import type { Hold, Alert, AlertConfig, AlertPrefs, AlertRule, Bars, Tf } from './types';
 
 export const HOUR = 3_600_000, DAY = 86_400_000;
 export interface Deps {
@@ -78,7 +78,7 @@ export function checkOne(cfg: AlertConfig, r: AlertRule, sym: string, close: num
     id: `${r.id}-${sym}-${close / HOUR}`, rule: r.id, name: r.name, badge: r.badge, sym, side: r.side, tf: r.tf, ts: close, sentAt: null,
     ref, stop, tp: ref + r.rr * R, rr: r.rr, chase: ref + r.chaseR * R, giveUp: ref - 0.5 * R,
     validUntil: close + r.validMin * 60_000, endAt: close + r.holdH * HOUR, q24, bingx: p.bingx ? p.bingx.includes(sym) : true,
-    why: r.why.map(s => s.replace(/\{(.+?)\}/g, (_, k: string) => vars[k] ?? '—')), record: r.record, odds: r.odds,
+    why: r.why.map(s => s.replace(/\{(.+?)\}/g, (_, k: string) => vars[k] ?? '—')), record: r.record, odds: r.odds, hold: holdOf(r),
     chart: {
       tf: r.tf, bars: b.t.slice(from).map((t, i) => [t, b.o[from + i], b.h[from + i], b.l[from + i], b.c[from + i]]),
       lines: r.lines.map(l => { const s = evalExpr(l.at, x, memo); return l.kind === 'level' ? { label: l.label, v: s[n] } : { label: l.label, pts: b.t.slice(from).map((t, i) => [t, s[from + i]] as [number, number]).filter(q => Number.isFinite(q[1])) }; }),
@@ -86,6 +86,11 @@ export function checkOne(cfg: AlertConfig, r: AlertRule, sym: string, close: num
     state: 'open', checked: close, ...(r.score !== undefined ? { score: evalExpr(r.score, x, memo)[n] } : {}), ...(cfg.test ? { test: true } : {}),
   };
 }
+
+/** 這條做法的短線／長線標示，最久抱多久直接用規則的 */
+export const holdOf = (r: Pick<AlertRule, 'hold' | 'holdH'>) => (r.hold ? { ...r.hold, max: r.holdH } : undefined);
+export const KIND = { short: '短線', long: '長線' } as const;
+export const holdText = (h: Hold) => { const m = h.max ?? h.typ; return h.typ >= m ? `多半抱滿 ${m} 小時` : `通常抱約 ${h.typ} 小時，最久 ${m} 小時`; };
 
 /** 抓資料、逐幣檢查。close = 剛收完的整點 */
 export async function scan(cfg: AlertConfig, d: Deps, p: Prep, close: number): Promise<{ found: Alert[]; tried: number; failed: number }> {
@@ -173,14 +178,14 @@ export function pushBatch(list: Alert[]): { title: string; body: string; tag: st
   if (list.length <= 3) return list.map(pushText);
   const names = (s: 1 | -1) => list.filter(a => a.side === s).map(a => a.sym.replace(/USDT$/, '')), L = names(1), S = names(-1);
   const show = (x: string[]) => (x.length > 6 ? `${x.slice(0, 6).join('、')} 等` : x.join('、'));
-  return [{ title: `有 ${list.length} 張新的推薦單`, body: [L.length ? `做多 ${L.length} 張：${show(L)}` : '', S.length ? `做空 ${S.length} 張：${show(S)}` : ''].filter(Boolean).join('\n') + '\n同方向的會一起賺賠，每張下小一點。', tag: `alerts-${list[0].ts}`, url: '/alerts' }];
+  return [{ title: `有 ${list.length} 張新的推薦單`, body: [L.length ? `做多 ${L.length} 張：${show(L)}` : '', S.length ? `做空 ${S.length} 張：${show(S)}` : '', (['short', 'long'] as const).map(k => [k, list.filter(a => a.hold?.kind === k).length] as const).filter(x => x[1]).map(([k, n]) => `${KIND[k]} ${n} 張`).join('、')].filter(Boolean).join('\n') + '\n同方向的會一起賺賠，每張下小一點。', tag: `alerts-${list[0].ts}`, url: '/alerts' }];
 }
 /** 推播的字 */
 export function pushText(a: Alert): { title: string; body: string; tag: string; url: string } {
   const hm = (t: number) => { const d = new Date(t + 8 * HOUR); return `${String(d.getUTCHours()).padStart(2, '0')}:${String(d.getUTCMinutes()).padStart(2, '0')}`; };
   return {
-    title: `${a.test ? '【測試】' : ''}${a.side > 0 ? '做多' : '做空'} ${a.sym.replace(/USDT$/, '')}　${a.name}`,
-    body: `進場 ${px(a.ref)}｜停損 ${px(a.stop)}｜停利 ${px(a.tp)}\n${a.side > 0 ? '漲過' : '跌破'} ${px(a.chase)} 就不要追，${hm(a.validUntil)} 前有效${a.odds ? `\n回測勝率 ${Math.round(a.odds.win)}%，賺平均 +${a.odds.avgWin.toFixed(1)}R、賠 −${Math.abs(a.odds.avgLoss).toFixed(1)}R` : ''}`,
+    title: `${a.test ? '【測試】' : ''}${a.side > 0 ? '做多' : '做空'} ${a.sym.replace(/USDT$/, '')}${a.hold ? `　${KIND[a.hold.kind]}` : ''}　${a.name}`,
+    body: `進場 ${px(a.ref)}｜停損 ${px(a.stop)}｜停利 ${px(a.tp)}\n${a.side > 0 ? '漲過' : '跌破'} ${px(a.chase)} 就不要追，${hm(a.validUntil)} 前有效${a.hold ? `\n${KIND[a.hold.kind]}，${holdText(a.hold)}` : ''}${a.odds ? `\n回測勝率 ${Math.round(a.odds.win)}%，賺平均 +${a.odds.avgWin.toFixed(1)}R、賠 −${Math.abs(a.odds.avgLoss).toFixed(1)}R` : ''}`,
     tag: `alert-${a.id}`, url: `/alerts/${a.id}`,
   };
 }

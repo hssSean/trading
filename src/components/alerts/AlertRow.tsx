@@ -2,6 +2,7 @@
 import Link from 'next/link';
 import { SideBox, sgn, tone } from '@/components/paper/ui';
 import { canEnter, left } from '@/lib/alerts/view';
+import { KIND, holdText } from '@/lib/alerts/scan';
 import type { Alert } from '@/lib/alerts/types';
 import { coin, fmtT } from '@/components/s3/ui';
 
@@ -14,9 +15,10 @@ export function AlertRow({ a, price, now, mode }: { a: Alert; price: number | nu
     <Link href={`/alerts/${a.id}`} className="flex items-center gap-3 py-3 min-h-[64px] border-b border-hair last:border-b-0">
       <SideBox side={a.side} />
       <span className="min-w-0 flex-1">
-        <span className="block text-fs-body-lg font-black leading-tight truncate">{coin(a.sym)}{a.test && <span className="text-fs-note font-bold">　測試</span>}</span>
+        <span className="block text-fs-body-lg font-black leading-tight truncate">{coin(a.sym)}{a.hold && <span className="ml-2 align-middle inline-block px-2 leading-6 rounded-full border border-t1 text-fs-note font-bold">{KIND[a.hold.kind]}</span>}{a.test && <span className="text-fs-note font-bold">　測試</span>}</span>
         <span className="block text-text-s text-fs-note leading-snug">{a.name}・{fmtT(a.ts)}</span>
         {mode === 'live' && <span className={`block text-fs-body leading-snug font-bold ${s.go === 'ok' ? '' : 'text-text-s'}`}>{s.text}</span>}
+        {mode === 'live' && a.hold && <span className="block text-text-s text-fs-note leading-snug">{holdText(a.hold)}</span>}
         {mode === 'live' && a.odds && <span className="block text-text-s text-fs-note leading-snug">回測勝率 {Math.round(a.odds.win)}%，賺 +{a.odds.avgWin.toFixed(1)}R／賠 −{Math.abs(a.odds.avgLoss).toFixed(1)}R</span>}
         {mode === 'muted' && <span className="block text-fs-note leading-snug">{a.muted}</span>}
       </span>

@@ -38,7 +38,10 @@ export interface AlertRule {
   /** 過去回測的一句話（給畫面看） */
   record?: string;
   odds?: Odds;
+  hold?: Hold;
 }
+/** 短線或長線、通常抱幾小時（回測的中位數）；最久看 holdH */
+export interface Hold { kind: 'short' | 'long'; typ: number; max?: number }
 export interface AlertConfig {
   v: 1; version: string; test?: boolean;
   /** 每天收盤後算一次的數值（日線） */
@@ -70,7 +73,7 @@ export interface Alert {
   /** 超過這個價就不要追；反彈過這個價也先不要做 */
   chase: number; giveUp: number;
   validUntil: number; endAt: number; q24: number; bingx: boolean;
-  why: string[]; record?: string; odds?: Odds;
+  why: string[]; record?: string; odds?: Odds; hold?: Hold;
   chart: { tf: string; bars: [number, number, number, number, number][]; lines: { label: string; v?: number; pts?: [number, number][] }[] };
   state: AlertState; checked: number; exitAt?: number; exitPx?: number; r?: number;
   /** 使用者自己記的實際進場；之後自己往前追，停利照實際進場價重算 */
@@ -97,7 +100,7 @@ export interface AlertStatus { lastScan: number | null; lastPrep: number | null;
   pushFail?: number }
 export interface AlertsResp {
   ok: boolean; reason?: string; now: number; alerts: Alert[]; prefs: AlertPrefs; status: AlertStatus | null;
-  rules: { id: string; name: string; badge?: string; record?: string; odds?: Odds; side: number; tf: string; why: string }[]; notes: string[]; test: boolean;
+  rules: { id: string; name: string; badge?: string; record?: string; odds?: Odds; hold?: Hold; side: number; tf: string; why: string }[]; notes: string[]; test: boolean;
   /** 還在進行、同方向的單（看單張時才有）：全部推薦／自己有進場的 */
   same?: { all: number; mine: number };
   /** 別張有進場、還在進行的單（看單張時才有） */

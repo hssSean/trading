@@ -110,6 +110,12 @@ describe('存取和通知', () => {
     expect(pushText(a).body).toContain('回測勝率 42%，賺平均 +1.3R、賠 −0.8R'); expect(pushText(A()).body).not.toContain('勝率');
     c.rules[0].odds = { win: 0.4, avgWin: 1, avgLoss: 1 }; expect(badConfig(c)).toContain('勝率');
   });
+  it('短線長線：進單子和通知；抱滿的寫法；合成一則時分開數；沒標就不寫；亂填不收', async () => {
+    const c = cfg(); c.rules[0].hold = { kind: 'long', typ: 20 }; expect(badConfig(c)).toBeNull(); const d = feed({ AAAUSDT: drop }, () => NOW0 + 60_000), a = (await scan(c, d, await buildPrep(c, d, NOW0 + 60_000), NOW0)).found[0]; expect(a.hold).toEqual({ kind: 'long', typ: 20, max: 48 });
+    expect(pushText(a).title).toBe('做空 AAA　長線　範例'); expect(pushText(a).body).toContain('\n長線，通常抱約 20 小時，最久 48 小時'); expect(pushText(A({ hold: { kind: 'short', typ: 6, max: 6 } })).body).toContain('短線，多半抱滿 6 小時'); expect(pushText(A()).title).toBe('做空 AAA　範例'); expect(pushText(A()).body).not.toMatch(/短線|長線/);
+    const s = { kind: 'short', typ: 3, max: 8 } as const, l = { kind: 'long', typ: 20, max: 48 } as const; expect(pushBatch([A({ hold: s }), A({ hold: l }), A({ hold: l }), A({ hold: l })])[0].body).toContain('短線 1 張、長線 3 張'); expect(pushBatch([A(), A(), A(), A()])[0].body).not.toMatch(/短線|長線/);
+    c.rules[0].hold = { kind: 'long', typ: 99 }; expect(badConfig(c)).toContain('短線長線');
+  });
   it('通知沒送到手機會留下紀錄，送到就清掉', async () => {
     const s = await setup(); await runAlerts(s.r, s.d, NOW0 + 60_000, async () => false); expect((await readStatus(s.r))!.pushFail).toBe(NOW0 + 60_000);
     const t = await setup(); await t.r.set('alerts:status', { lastScan: 1, lastPrep: 1, coins: 1, pushFail: 5 }); await runAlerts(t.r, t.d, NOW0 + 60_000, async () => true); expect((await readStatus(t.r))!.pushFail).toBeUndefined();

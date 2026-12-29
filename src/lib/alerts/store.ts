@@ -37,6 +37,7 @@ export function badConfig(x: unknown): string | null {
       if (!/^[A-Za-z0-9]+$/.test(q.id) || ids.has(q.id) || !(q.side === 1 || q.side === -1) || !['1h', '4h', '12h'].includes(q.tf) || !c.groups[q.group]) return `規則 ${q.id} 不對`;
       if (!(q.rr >= 2) || !(q.holdH > 0) || !(q.maxStop > 0) || !(q.validMin > 0) || !(q.cooldown >= 1)) return `規則 ${q.id} 的數字不對`;
       if (q.odds && !(q.odds.win > 0 && q.odds.win < 100 && q.odds.avgWin > 0 && q.odds.avgLoss < 0)) return `規則 ${q.id} 的勝率不對`;
+      if (q.hold && !(['short', 'long'].includes(q.hold.kind) && q.hold.typ > 0 && q.hold.typ <= q.holdH)) return `規則 ${q.id} 的短線長線不對`;
       ids.add(q.id); [q.pre, q.when, q.gate, q.score, q.stop, ...q.lines.map(l => l.at), ...Object.values(q.vars ?? {}).map(v => v.at)].forEach(run);
     }
   } catch (e) { return String(e).slice(0, 80); }
