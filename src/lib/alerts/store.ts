@@ -82,9 +82,11 @@ export async function runAlerts(r: Store, d: Deps, now: number, push: Push): Pro
   if (!cfg) { await r.set(K.hour, close); return null; }
   if ((await r.set(K.lock, now, { nx: true, ex: 100 })) === null) return null;
   const st = (await readStatus(r)) ?? { lastScan: null, lastPrep: null, coins: 0 }, t0 = Date.now();
+  const at = (stage: string) => r.set(K.status, { ...st, startedAt: now, stage } satisfies AlertStatus);
   try {
     let p = await readZ<Prep>(r, K.prep);
-    if (!p || p.day !== Math.floor(now / DAY)) { p = await buildPrep(cfg, d, now); await r.set(K.prep, zip(p)); st.lastPrep = now; }
+    if (!p || p.day !== Math.floor(now / DAY)) { await at('每日數值'); p = await buildPrep(cfg, d, now); await r.set(K.prep, zip(p)); st.lastPrep = now; }
+    await at('掃描');
     const res = await scan(cfg, d, p, close);
     // 前 10 分鐘先重試；還是抓不到（例如那幾個幣停牌）就照抓得到的做，不要整個小時都沒有單
     if (res.failed > res.tried * 0.2 && now - close < 10 * 60_000) throw new Error(`${res.tried} 個幣有 ${res.failed} 個抓不到 K 線`);
@@ -102,7 +104,7 @@ export async function runAlerts(r: Store, d: Deps, now: number, push: Push): Pro
       await writeList(r, now2.map(a => { const u = upd.get(a.id); return u ? { ...u, mine: a.mine && u.mine && a.mine.px === u.mine.px && a.mine.state === 'open' ? u.mine : a.mine } : a; }));
       if (prefs.push && prefs.results) for (const a of done.mine) await push(resultText(a));
     }
-    await r.set(K.status, { ...st, lastScan: now, coins: Object.keys(p.vals).length, ms: Date.now() - t0, error: undefined, pushFail: fail } satisfies AlertStatus);
+    await r.set(K.status, { ...st, lastScan: now, coins: Object.keys(p.vals).length, ms: Date.now() - t0, error: undefined, startedAt: now, stage: '完成', pushFail: fail } satisfies AlertStatus);
     return { found: res.found.length, sent: pushed, tried: res.tried, failed: res.failed, closed: done.closed.length };
   } catch (e) {
     await r.set(K.status, { ...st, error: String(e).slice(0, 160), errorAt: now } satisfies AlertStatus);
@@ -137,3 +139,6 @@ export async function sendTest(r: Store, d: Deps, now: number, push: Push): Prom
   await writeList(r, [a, ...(await readList(r)).filter(x => !x.test)]);
   await push(pushText(a)); return a;
 }
+
+/** 檢查用：外部排程上次什麼時候來、這個整點掃過沒 */
+export async function probe(r: Store) { const [run, hour, lock] = await Promise.all([r.get('scan-run-lock'), r.get(K.hour), r.get(K.lock)]); return { ledgerRound: run ?? null, hourDone: hour ?? null, scanning: lock ?? null, now: Date.now() }; }

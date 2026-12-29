@@ -293,6 +293,12 @@ async function runAlertJobs(profileId: string): Promise<Record<string, unknown>>
   return out;
 }
 
+/** 推薦單：每個整點只做一次（store.ts），失敗不影響帳本 */
+async function tradeAlerts(r: Redis): Promise<void> {
+  const owner = process.env.SUPABASE_PROFILE_ID;
+  if (owner) await runAlerts(r, liveDeps, Date.now(), async p => (await sendWebPushToUser(owner, p)).some(x => x.ok)).catch(e => console.error('[alerts]', String(e).slice(0, 150)));
+}
+
 export async function GET(req: NextRequest) {
   // 排程用密鑰；設定頁的「手動觸發」用本人登入。結果內容只回給本人，排程只需要知道有跑。
   const byCron = checkCronAuth(req);
@@ -308,9 +314,7 @@ export async function GET(req: NextRequest) {
     try {
       const got = await r.set('scan-run-lock', Date.now(), { nx: true, ex: 240 });
       if (!got) {
-        // 帳本這一分鐘不用跑，拿來看推薦單：不跟帳本搶時間，每個整點只做一次（store.ts）
-        const owner = process.env.SUPABASE_PROFILE_ID;
-        if (owner) await runAlerts(r, liveDeps, Date.now(), async p => (await sendWebPushToUser(owner, p)).some(x => x.ok)).catch(e => console.error('[alerts]', String(e).slice(0, 150)));
+        await tradeAlerts(r);   // 帳本這一分鐘不用跑，拿來看推薦單，不跟帳本搶時間
         return NextResponse.json({ ok: true, skipped: 'scan already running (lock held)' });
       }
     } catch { /* Redis 失敗就不鎖，照跑 */ }
@@ -335,6 +339,8 @@ export async function GET(req: NextRequest) {
       news = { error: String(e).slice(0, 150) };
     }
   }
+  // 外部排程要是隔 4 分鐘以上才來一次，上面那條路永遠走不到；帳本做完還早就在這裡補看推薦單
+  if (r && Date.now() - began < 20_000) await tradeAlerts(r);
   console.log(`[analyze] ${Date.now() - began}ms runner=${JSON.stringify(runner)}`);
   const analyzedAt = new Date().toISOString();
   return NextResponse.json(byCron ? { ok: true, analyzedAt } : { ok: true, analyzedAt, runner, s3s1, alerts, news });

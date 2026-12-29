@@ -78,6 +78,8 @@ export interface Mine { px: number; at: number; checked: number; state: AlertSta
 export interface AlertPrefs { push: boolean; off: string[]; quiet: [number, number] | null; results: boolean }
 export const DEFAULT_PREFS: AlertPrefs = { push: true, off: [], quiet: null, results: true };
 export interface AlertStatus { lastScan: number | null; lastPrep: number | null; coins: number; error?: string; errorAt?: number; ms?: number;
+  /** 最近一次開始掃（沒有掃完就看得出卡在哪） */
+  startedAt?: number; stage?: string;
   /** 最近一次通知沒有送到任何手機 */
   pushFail?: number }
 export interface AlertsResp {
