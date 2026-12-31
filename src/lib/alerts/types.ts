@@ -43,7 +43,11 @@ export interface AlertRule {
   record?: string;
   odds?: Odds;
   hold?: Hold;
+  /** 只加標示，不影響出單：前 hours 小時內這條在至少 min 個幣成立過，就多標 label。只給 15 分 K 的規則用 */
+  herd?: Herd;
 }
+/** why 會加在進場理由後面，{n} 換成幾個幣 */
+export interface Herd { label: string; hours: number; min: number; why?: string }
 /** 短線或長線、通常抱幾小時（回測的中位數）、九成在幾小時內；max 是最久（看 holdH），null = 沒有時間限制 */
 export interface Hold { kind: 'short' | 'long'; typ: number; p90?: number; max?: number | null }
 export interface AlertConfig {
@@ -81,6 +85,8 @@ export interface Alert {
   /** 最晚出場；null = 沒有時間限制 */
   endAt: number | null; q24: number; bingx: boolean;
   why: string[]; record?: string; odds?: Odds; hold?: Hold;
+  /** 多標的字；herd = 前幾個小時有幾個幣成立過（沒有標示也記著，核對用） */
+  tag?: string; herd?: number;
   chart: { tf: string; bars: [number, number, number, number, number][]; lines: { label: string; v?: number; pts?: [number, number][] }[] };
   state: AlertState; checked: number; exitAt?: number; exitPx?: number; r?: number;
   /** 使用者自己記的實際進場；之後自己往前追，停利照實際進場價重算 */

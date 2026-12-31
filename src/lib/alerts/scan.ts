@@ -1,7 +1,7 @@
 // 推薦單掃描：每小時（有 15 分 K 的規則就每 15 分鐘）收盤後算一次，找到就回一張單。只讀公開行情、只通知，不下單。
 // 規則、名稱、說明都在私人設定裡（types.ts 的 AlertConfig）；這裡只負責照設定算。
 import { dedupe, evalExpr, linkTf, tfMs, type Ctx, type Expr } from './expr';
-import type { Hold, Alert, AlertConfig, AlertPrefs, AlertRule, Bars, Tf } from './types';
+import type { Herd, Hold, Alert, AlertConfig, AlertPrefs, AlertRule, Bars, Tf } from './types';
 
 export const HOUR = 3_600_000, DAY = 86_400_000;
 export interface Deps {
@@ -63,8 +63,8 @@ export const QUARTER = 900_000;
 /** 有沒有 15 分 K 的規則 */
 export const hasQuick = (cfg: AlertConfig) => cfg.rules.some(r => r.tf === '15m');
 
-/** 15 分 K 的規則每個幣上次成立的時間；since = 從什麼時候開始每一根都有看 */
-export interface Seen { since: number; last: number; at: Record<string, number> }
+/** 15 分 K 的規則每個幣上次成立的時間；since = 從什麼時候開始每一根都有看；raw = 停損寬度也合格的那些（有 herd 的規則才記） */
+export interface Seen { since: number; last: number; at: Record<string, number>; raw: Record<string, number> }
 /** 一個幣、一條規則：最後一根收盤有沒有成立。成立就回一張單（還沒決定要不要通知） */
 export function checkOne(cfg: AlertConfig, r: AlertRule, sym: string, close: number, set: Partial<Record<Tf, Bars>>, fund: { t: number[]; r: number[] } | undefined, p: Prep, q24: number, seen?: Seen): Alert | null {
   const b = set[r.tf], step = tfMs(r.tf);
@@ -72,22 +72,22 @@ export function checkOne(cfg: AlertConfig, r: AlertRule, sym: string, close: num
   const rest = { day: dayOf(cfg, p.vals, sym), share: (k: string) => p.share[k] ?? NaN, fund };
   const x: Ctx = { ...rest, bars: b, other: tf => linkTf(b, tf, set[tf] ?? { t: [], o: [], h: [], l: [], c: [], qv: [] }, r.tf, rest) };
   const memo = new Map(), n = b.t.length - 1;
-  const ev = evalExpr(r.when, x, memo);
+  const ev = evalExpr(r.when, x, memo), wide = (i: number) => r.side * (1 - evalExpr(r.stop, x, memo)[i] / b.c[i]), fits = (i: number) => wide(i) > 0 && wide(i) <= r.maxStop;
   if (seen) {
     const k = `${r.id}|${sym}`, gap = r.cooldown * step;
     if (close - seen.since >= gap) {                                         // 每一根都看過了：照記下來的上一次算
       if (!(ev[n] > 0) || close - (seen.at[k] ?? -Infinity) < gap) return null;
-      seen.at[k] = close;
+      seen.at[k] = close; if (r.herd && fits(n)) seen.raw[k] = close;
     } else {                                                                  // 剛開始記：先用這段 K 線往回推
       const d = dedupe(ev, r.cooldown), j = d.lastIndexOf(true);
-      if (j >= 0) seen.at[k] = b.t[j] + step;
+      if (j >= 0) { seen.at[k] = b.t[j] + step; if (r.herd && fits(j)) seen.raw[k] = b.t[j] + step; }
       if (j !== n) return null;
     }
     if (inQuiet(r.skipH ?? null, close)) return null;                         // 不出單的時段：訊號記著，單不出
   } else if (!dedupe(ev, r.cooldown)[n]) return null;
   if (r.gate !== undefined && !(evalExpr(r.gate, x, memo)[n] > 0)) return null;
-  const ref = b.c[n], raw = evalExpr(r.stop, x, memo)[n], w = r.side * (1 - raw / ref);
-  if (!(w > 0) || w > r.maxStop) return null;
+  if (!fits(n)) return null;
+  const ref = b.c[n], w = wide(n);
   const sw = Math.max(w, r.minStop), stop = ref * (1 - r.side * sw), R = ref - stop;
   const vars = Object.fromEntries(Object.entries(r.vars ?? {}).map(([k, v]) => [k, show(evalExpr(v.at, x, memo)[n], v.fmt)]));
   const from = Math.max(0, b.t.length - r.chartBars);
@@ -109,11 +109,26 @@ export const holdOf = (r: Pick<AlertRule, 'hold' | 'holdH'>) => (r.hold ? { ...r
 export const KIND = { short: '短線', long: '長線' } as const;
 export const holdText = (h: Hold) => { if (h.max === null) return `通常抱約 ${h.typ} 小時${h.p90 ? `，九成在 ${h.p90} 小時內` : ''}，沒有時間限制`; const m = h.max ?? h.typ; return h.typ >= m ? `多半抱滿 ${m} 小時` : `通常抱約 ${h.typ} 小時，最久 ${m} 小時`; };
 
+/** 這次之前 hours 小時內（含剛好滿的那一根，不含這一根）有幾個幣成立過 */
+export function herdCount(h: Herd, rule: string, close: number, before: Seen['raw'], after: Seen['raw']): number {
+  const from = close - h.hours * HOUR, ok = (t: number | undefined) => t !== undefined && t >= from && t < close;
+  return new Set([...Object.keys(before), ...Object.keys(after)].filter(k => k.startsWith(`${rule}|`) && (ok(before[k]) || ok(after[k])))).size;
+}
+/** 只加標示：價位、名額、先後都不看它 */
+function markHerd(cfg: AlertConfig, found: Alert[], close: number, before: Seen['raw'], seen: Seen): Alert[] {
+  return found.map(a => {
+    const h = cfg.rules.find(r => r.id === a.rule)?.herd;
+    if (!h) return a;
+    const n = herdCount(h, a.rule, close, before, seen.raw);
+    return n >= h.min ? { ...a, herd: n, tag: h.label, why: h.why ? [...a.why, h.why.replace('{n}', String(n))] : a.why } : { ...a, herd: n };
+  });
+}
+
 /** 抓資料、逐幣檢查。close = 剛收完的整點；quick = 只看 15 分 K 的規則 */
 export async function scan(cfg: AlertConfig, d: Deps, p: Prep, close: number, quick = false, seen?: Seen): Promise<{ found: Alert[]; tried: number; failed: number }> {
   const rules = dueRules(cfg, close, quick), want = new Map<string, AlertRule[]>();
   if (!rules.length) return { found: [], tried: 0, failed: 0 };
-  const tick = await d.tickers();
+  const tick = await d.tickers(), before = { ...seen?.raw };
   for (const r of rules) {
     const top = r.top ? new Set(Object.values(p.rank)[0]?.slice(0, r.top)) : null;
     for (const s of r.only ?? Object.keys(p.vals)) {
@@ -137,7 +152,8 @@ export async function scan(cfg: AlertConfig, d: Deps, p: Prep, close: number, qu
     const fund = rs.some(r => r.funding) ? await d.funding(s, 20) : undefined;
     return rs.map(r => checkOne(cfg, r, s, close, set, fund, p, tick.get(s)!.q24, quick ? seen : undefined)).filter((a): a is Alert => !!a);
   });
-  return { found: res.flatMap(x => x ?? []), tried: want.size, failed: res.filter(x => x === null).length };
+  const found = res.flatMap(x => x ?? []);
+  return { found: quick && seen ? markHerd(cfg, found, close, before, seen) : found, tried: want.size, failed: res.filter(x => x === null).length };
 }
 
 /** 在不吵的時段嗎（台北時間） */
@@ -198,13 +214,13 @@ export function pushBatch(list: Alert[]): { title: string; body: string; tag: st
   if (list.length <= 3) return list.map(pushText);
   const names = (s: 1 | -1) => list.filter(a => a.side === s).map(a => a.sym.replace(/USDT$/, '')), L = names(1), S = names(-1);
   const show = (x: string[]) => (x.length > 6 ? `${x.slice(0, 6).join('、')} 等` : x.join('、'));
-  return [{ title: `有 ${list.length} 張新的推薦單`, body: [L.length ? `做多 ${L.length} 張：${show(L)}` : '', S.length ? `做空 ${S.length} 張：${show(S)}` : '', (['short', 'long'] as const).map(k => [k, list.filter(a => a.hold?.kind === k).length] as const).filter(x => x[1]).map(([k, n]) => `${KIND[k]} ${n} 張`).join('、')].filter(Boolean).join('\n') + '\n同方向的會一起賺賠，每張下小一點。', tag: `alerts-${list[0].ts}`, url: '/alerts' }];
+  return [{ title: `有 ${list.length} 張新的推薦單`, body: [L.length ? `做多 ${L.length} 張：${show(L)}` : '', S.length ? `做空 ${S.length} 張：${show(S)}` : '', (['short', 'long'] as const).map(k => [k, list.filter(a => a.hold?.kind === k).length] as const).filter(x => x[1]).map(([k, n]) => `${KIND[k]} ${n} 張`).join('、'), Array.from(new Set(list.flatMap(a => a.tag ?? []))).map(t => `${t} ${list.filter(a => a.tag === t).length} 張`).join('、')].filter(Boolean).join('\n') + '\n同方向的會一起賺賠，每張下小一點。', tag: `alerts-${list[0].ts}`, url: '/alerts' }];
 }
 /** 推播的字 */
 export function pushText(a: Alert): { title: string; body: string; tag: string; url: string } {
   const hm = (t: number) => { const d = new Date(t + 8 * HOUR); return `${String(d.getUTCHours()).padStart(2, '0')}:${String(d.getUTCMinutes()).padStart(2, '0')}`; };
   return {
-    title: `${a.test ? '【測試】' : ''}${a.side > 0 ? '做多' : '做空'} ${a.sym.replace(/USDT$/, '')}${a.hold && !a.name.startsWith(KIND[a.hold.kind]) ? `　${KIND[a.hold.kind]}` : ''}　${a.name}`,
+    title: `${a.test ? '【測試】' : ''}${a.side > 0 ? '做多' : '做空'} ${a.sym.replace(/USDT$/, '')}${a.hold && !a.name.startsWith(KIND[a.hold.kind]) ? `　${KIND[a.hold.kind]}` : ''}　${a.name}${a.tag ? `（${a.tag}）` : ''}`,
     body: `進場 ${px(a.ref)}｜停損 ${px(a.stop)}｜停利 ${px(a.tp)}\n${a.side > 0 ? '漲過' : '跌破'} ${px(a.chase)} 就不要追，${hm(a.validUntil)} 前有效${a.hold ? `\n${KIND[a.hold.kind]}，${holdText(a.hold)}` : ''}${a.odds ? `\n回測勝率 ${Math.round(a.odds.win)}%，賺平均 +${a.odds.avgWin.toFixed(1)}R、賠 −${Math.abs(a.odds.avgLoss).toFixed(1)}R` : ''}`,
     tag: `alert-${a.id}`, url: `/alerts/${a.id}`,
   };

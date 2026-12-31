@@ -62,7 +62,7 @@ export default function AlertPage() {
       <Back />
       <div className="flex items-center gap-3 pb-3">
         <SideBox side={a.side} />
-        <div className="min-w-0"><p className="text-fs-h1 font-black leading-tight">{coin(a.sym)} {a.side > 0 ? '做多' : '做空'}{a.hold && <span className="ml-2 align-middle inline-block px-3 leading-7 rounded-full border border-t1 text-fs-body font-bold">{KIND[a.hold.kind]}</span>}</p><p className="text-text-s text-fs-body leading-snug">{a.name}{a.badge ? `（${a.badge}）` : ''}・{fmtT(a.ts)}</p></div>
+        <div className="min-w-0"><p className="text-fs-h1 font-black leading-tight">{coin(a.sym)} {a.side > 0 ? '做多' : '做空'}{a.hold && <span className="ml-2 align-middle inline-block px-3 leading-7 rounded-full border border-t1 text-fs-body font-bold">{KIND[a.hold.kind]}</span>}{a.tag && <span className="ml-1 align-middle inline-block px-3 leading-7 rounded-full border border-t1 text-fs-body font-bold">{a.tag}</span>}</p><p className="text-text-s text-fs-body leading-snug">{a.name}{a.badge ? `（${a.badge}）` : ''}・{fmtT(a.ts)}</p></div>
       </div>
       {a.test && <p className="bg-card rounded-card p-4 mb-3 font-bold text-fs-body">這是測試單，不要照著下單。</p>}
       {a.muted && <p className="bg-card rounded-card p-4 mb-3 text-fs-body">這張當時沒有通知你：{a.muted}。</p>}

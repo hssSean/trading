@@ -15,7 +15,7 @@ export function AlertRow({ a, price, now, mode }: { a: Alert; price: number | nu
     <Link href={`/alerts/${a.id}`} className="flex items-center gap-3 py-3 min-h-[64px] border-b border-hair last:border-b-0">
       <SideBox side={a.side} />
       <span className="min-w-0 flex-1">
-        <span className="block text-fs-body-lg font-black leading-tight truncate">{coin(a.sym)}{a.hold && <span className="ml-2 align-middle inline-block px-2 leading-6 rounded-full border border-t1 text-fs-note font-bold">{KIND[a.hold.kind]}</span>}{a.test && <span className="text-fs-note font-bold">　測試</span>}</span>
+        <span className="block text-fs-body-lg font-black leading-tight break-words">{coin(a.sym)}{a.hold && <span className="ml-2 align-middle inline-block px-2 leading-6 rounded-full border border-t1 text-fs-note font-bold">{KIND[a.hold.kind]}</span>}{a.tag && <span className="ml-1 align-middle inline-block px-2 leading-6 rounded-full border border-t1 text-fs-note font-bold">{a.tag}</span>}{a.test && <span className="text-fs-note font-bold">　測試</span>}</span>
         <span className="block text-text-s text-fs-note leading-snug">{a.name}・{fmtT(a.ts)}</span>
         {mode === 'live' && <span className={`block text-fs-body leading-snug font-bold ${s.go === 'ok' ? '' : 'text-text-s'}`}>{s.text}</span>}
         {mode === 'live' && a.hold && <span className="block text-text-s text-fs-note leading-snug">{holdText(a.hold)}</span>}

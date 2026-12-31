@@ -18,7 +18,7 @@ export function AlertsCard() {
       {live.length === 0 && <p className="text-fs-body">現在沒有，有的時候會通知你。{run ? `你有 ${run} 單在進行。` : ''}</p>}
       {live.slice(0, 3).map(a => (
         <Link key={a.id} href={`/alerts/${a.id}`} className="flex items-center gap-3 py-2 min-h-[56px] border-b border-hair last:border-b-0">
-          <SideBox side={a.side} /><span className="min-w-0 flex-1"><span className="block text-fs-body-lg font-black leading-tight">{coin(a.sym)}</span><span className="block text-fs-note text-text-s">{a.hold ? `${KIND[a.hold.kind]}・` : ''}{a.name}</span></span>
+          <SideBox side={a.side} /><span className="min-w-0 flex-1"><span className="block text-fs-body-lg font-black leading-tight">{coin(a.sym)}</span><span className="block text-fs-note text-text-s">{a.hold ? `${KIND[a.hold.kind]}・` : ''}{a.name}{a.tag ? `・${a.tag}` : ''}</span></span>
           <span className="text-fs-body num text-right">還剩<b className="block">{left(a.validUntil - now)}</b></span>
         </Link>
       ))}

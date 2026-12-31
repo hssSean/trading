@@ -2,7 +2,7 @@
 import { gzipSync } from 'node:zlib';
 import { describe, expect, it } from 'vitest';
 import { evalExpr, resample, linkTf } from '@/lib/alerts/expr';
-import { DAY, HOUR, choose, follow, followMine, pushBatch, pushText, scan, buildPrep, tpFrom, type Deps } from '@/lib/alerts/scan';
+import { herdCount, DAY, HOUR, choose, follow, followMine, pushBatch, pushText, scan, buildPrep, tpFrom, type Deps } from '@/lib/alerts/scan';
 import { badConfig, readQuick, runQuick, readChart, readList, readPrefs, readStatus, runAlerts, saveConfig, savePrefs, sendTest, setMine, type Store } from '@/lib/alerts/store';
 import { canEnter, fp, plan, tally } from '@/lib/alerts/view';
 import { DEFAULT_PREFS, type Alert, type AlertConfig, type Bars } from '@/lib/alerts/types';
@@ -165,6 +165,23 @@ describe('15 分 K 的規則', () => {
     const l = (await readList(s.r)).map(a => (a.ts - t) / Q); expect(l.every(k => { const h = (((t + k * Q) / HOUR) + 8) % 24; return h >= 8; })).toBe(true); expect(l.length).toBeGreaterThan(0); expect(l.map(k => k % 8)).toEqual(l.map(() => l[0] % 8));
   });
   it('一個小時的名額', () => { const c = qc(), x = (sym: string, k: number) => A({ id: sym, sym, rule: 'fast', ts: D15 + k * Q }); const p = choose(c, [x('A', 0), x('B', 0)], [], DEFAULT_PREFS, D15), o = p.map(a => ({ ...a, state: 'win' as const })); expect(p.filter(a => !a.muted)).toHaveLength(2); expect(choose(c, [x('C', 1)], o, DEFAULT_PREFS, D15)[0].muted).toContain('這個小時'); expect(choose(c, [x('C', 4)], o, DEFAULT_PREFS, D15)[0].muted).toBeUndefined(); });
+  it('幾個幣一起出：含剛好滿的那一根，不含這一根；同一個幣算一次；別條不算', () => {
+    const h = { label: '一起', hours: 6, min: 2 }, T = D15, n = (b: Record<string, number>, x: Record<string, number> = {}) => herdCount(h, 'fast', T, b, x);
+    expect(n({ 'fast|A': T - 6 * HOUR, 'fast|B': T - 6 * HOUR - Q, 'fast|C': T, 'fast|D': T - Q, 'slow|E': T - Q })).toBe(2);
+    expect(n({ 'fast|A': T - Q }, { 'fast|A': T, 'fast|B': T, 'fast|C': T - Q })).toBe(2);
+  });
+  it('多標的字只加標示：其他欄位、名額、順序都一樣', async () => {
+    const h = { label: '一起', hours: 6, min: 3, why: '有 {n} 個' }, go = async (c: AlertConfig, k: number) => {
+      const s = await setup(c, fall); await s.r.set('alerts:seen', { since: D15 - 99 * HOUR, last: D15 - Q, at: {}, raw: Object.fromEntries(Array.from({ length: k }, (_, i) => [`fast|X${i}`, D15 - (i + 1) * HOUR])) });
+      await s.run(); return { a: { ...(await readList(s.r))[0], sentAt: 1 }, s }; };   // sentAt 含實際跑了幾毫秒
+    const withHerd = () => { const c = qc(); c.rules.find(r => r.id === 'fast')!.herd = h; return c; };
+    const p = await go(qc(), 5), y = await go(withHerd(), 3), z = await go(withHerd(), 2);
+    expect(y.a).toEqual({ ...p.a, tag: '一起', herd: 3, why: [...p.a.why, '有 3 個'] }); expect(z.a).toEqual({ ...p.a, herd: 2 });
+    expect(y.s.sent[0].title).toBe(`${p.s.sent[0].title}（一起）`); expect(y.s.sent[0].body).toBe(p.s.sent[0].body); expect(z.s.sent).toEqual(p.s.sent);
+    expect((await y.s.r.get<{ raw: Record<string, number> }>('alerts:seen'))!.raw).toMatchObject({ 'fast|AAAUSDT': D15, 'fast|X0': D15 - HOUR });
+    expect(pushBatch([1, 2, 3, 4].map(i => A({ id: `${i}`, sym: `${i}USDT`, ...(i > 2 ? { tag: '一起' } : {}) })))[0].body).toContain('一起 2 張');
+    const bad = withHerd(); bad.rules[0].herd = h; expect(badConfig(bad)).toContain('標示');
+  });
   it('沒有 15 分 K 的規則就什麼都不做；清單太長時還在跑的單不會被丟掉', async () => {
     const s = await setup(cfg(), fall); expect(await s.run()).toBeNull(); expect(await readQuick(s.r)).toBeNull();
     const z = await setup(qc(), fall), zip = (x: unknown) => gzipSync(JSON.stringify(x)).toString('base64'); await z.r.set('alerts:list', zip([...Array.from({ length: 600 }, (_, i) => A({ id: `m${i}`, state: 'win' })), A({ id: 'old', sym: 'ZZZ', endAt: null, checked: D15 })])); await z.run(); const l = await readList(z.r); expect(l.some(a => a.id === 'old')).toBe(true); expect(l.length).toBe(501);

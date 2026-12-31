@@ -39,6 +39,7 @@ export function badConfig(x: unknown): string | null {
       if (!/^[A-Za-z0-9]+$/.test(q.id) || ids.has(q.id) || !(q.side === 1 || q.side === -1) || !['15m', '1h', '4h', '12h'].includes(q.tf) || !c.groups[q.group]) return `規則 ${q.id} 不對`;
       if (!(q.rr >= 2) || !(q.holdH === null || q.holdH > 0) || !(q.maxStop > 0) || !(q.validMin > 0) || !(q.cooldown >= 1)) return `規則 ${q.id} 的數字不對`;
       if (q.odds && !(q.odds.win > 0 && q.odds.win < 100 && q.odds.avgWin > 0 && q.odds.avgLoss < 0)) return `規則 ${q.id} 的勝率不對`;
+      if (q.herd && !(q.tf === '15m' && q.herd.label && q.herd.hours > 0 && q.herd.hours <= 48 && q.herd.min >= 1)) return `規則 ${q.id} 的標示不對`;
       if (q.hold && !(['short', 'long'].includes(q.hold.kind) && q.hold.typ > 0 && q.hold.typ <= (q.holdH ?? Infinity))) return `規則 ${q.id} 的短線長線不對`;
       ids.add(q.id); [q.pre, q.when, q.gate, q.score, q.stop, ...q.lines.map(l => l.at), ...Object.values(q.vars ?? {}).map(v => v.at)].forEach(run);
     }
@@ -141,7 +142,8 @@ export async function runQuick(r: Store, d: Deps, now: number, push: Push): Prom
   try {
     const { p } = await prepFor(r, d, cfg, now), old = await r.get<Seen>(K.seen), max = Math.max(...cfg.rules.filter(q => q.tf === '15m').map(q => q.cooldown)) * QUARTER;
     // 中間斷超過一小時就重新開始記，不然斷掉那段成立過的會當成沒有過
-    const sn: Seen = { since: old && close - old.last <= HOUR ? old.since : close, last: close, at: Object.fromEntries(Object.entries(old?.at ?? {}).filter(([, t]) => close - t < max)) };
+    const sn: Seen = { since: old && close - old.last <= HOUR ? old.since : close, last: close, at: Object.fromEntries(Object.entries(old?.at ?? {}).filter(([, t]) => close - t < max)),
+      raw: Object.fromEntries(Object.entries(old?.raw ?? old?.at ?? {}).filter(([k, t]) => close - t <= (cfg.rules.find(q => q.id === k.split('|')[0])?.herd?.hours ?? 0) * HOUR)) };
     const { fail, ...res } = await round(r, d, cfg, p, close, now, t0, true, push, K.quick, sn);
     await r.set(K.seen, sn);
     const miss = [...st.miss]; for (let t = (st.last ?? close) + QUARTER; t < close; t += QUARTER) miss.push(t);
