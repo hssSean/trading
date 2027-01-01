@@ -35,6 +35,11 @@ function roll(x: S, n: number, max: boolean): S {
   }
   return out;
 }
+function since(x: S, n: number, max: boolean): S {
+  const out = full(x.length, NaN);
+  for (let i = n - 1; i < x.length; i++) { let k = i - n + 1; for (let j = k + 1; j <= i; j++) if (max ? x[j] > x[k] : x[j] < x[k]) k = j; out[i] = i - k; }
+  return out;
+}
 function mean(x: S, n: number, sum: boolean): S {
   const out = full(x.length, NaN);
   let s = 0, k = 0;
@@ -104,6 +109,9 @@ export function evalExpr(e: Expr, x: Ctx, memo: Map<string, S> = new Map()): S {
     case 'lag': { const p = v(0), k = num(1); out = full(n, NaN); for (let i = k; i < n; i++) out[i] = p[i - k]; break; }
     case 'max': out = roll(v(0), num(1), true); break;
     case 'min': out = roll(v(0), num(1), false); break;
+    // 最近 n 根裡最高／最低那根離現在幾根（一樣高就算比較早的那根）
+    case 'sinceMax': out = since(v(0), num(1), true); break;
+    case 'sinceMin': out = since(v(0), num(1), false); break;
     case 'sum': out = mean(v(0), num(1), true); break;
     case 'sma': out = mean(v(0), num(1), false); break;
     case 'ema': out = smooth(v(0), 2 / (num(1) + 1), num(1)); break;

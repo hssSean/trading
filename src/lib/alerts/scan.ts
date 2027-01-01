@@ -13,7 +13,7 @@ export interface Deps {
   /** 使用者的交易所有哪些合約；查不到回 null（就不擋） */
   bingx(): Promise<string[] | null>;
 }
-export interface Prep { day: number; vals: Record<string, Record<string, number>>; share: Record<string, number>; rank: Record<string, string[]>; pick?: Record<string, string[]>; bingx: string[] | null; miss: number }
+export interface Prep { day: number; vals: Record<string, Record<string, number>>; share: Record<string, number>; rank: Record<string, string[]>; pick?: Record<string, string[]>; born?: Record<string, number>; bingx: string[] | null; miss: number }
 
 /** 一次最多 n 個同時跑；單一個失敗回 null */
 export async function pool<T, R>(items: T[], n: number, f: (x: T) => Promise<R>): Promise<(R | null)[]> {
@@ -29,6 +29,7 @@ const lastOf = (s: ArrayLike<number>) => (s.length ? s[s.length - 1] : NaN);
 /** 每日數值：昨天日線收完後算一次 */
 export async function buildPrep(cfg: AlertConfig, d: Deps, now: number): Promise<Prep> {
   const day = Math.floor(now / DAY), skip = new Set(cfg.skip ?? []), syms = (await d.symbols()).filter(s => !skip.has(s)), vals: Prep['vals'] = {}, all: Prep['vals'] = {};
+  const picks = Object.entries(cfg.pick ?? {}), live = picks.some(([, q]) => q.live), born: Record<string, number> = {};
   let lost: string[] = [];
   if (cfg.pick && now % DAY < 5_000) await new Promise(ok => setTimeout(ok, 5_000 - (now % DAY)));   // 剛換日：等昨天的日線定下來再比
   const load = async (s: string) => {
@@ -39,6 +40,10 @@ export async function buildPrep(cfg: AlertConfig, d: Deps, now: number): Promise
     const memo = new Map(), v: Record<string, number> = {};
     for (const [k, e] of Object.entries(cfg.prep)) { const x = lastOf(evalExpr(e, { bars: b }, memo)); if (Number.isFinite(x)) v[k] = x; }
     all[s] = v;
+    if (live) {                                                               // 上市時間：日線只知道哪一天，剛上市的再問第一根 1 小時 K
+      born[s] = b.t[0];
+      if (b.t.length <= 40) born[s] = (await d.bars(s, '1h', 1, b.t[0]).catch(() => null))?.t[0] ?? b.t[0] + DAY;
+    }
     if (cfg.universe !== undefined && !(one(cfg.universe, { day: k => v[k] ?? NaN }) > 0)) return;
     vals[s] = v;
   };
@@ -53,12 +58,13 @@ export async function buildPrep(cfg: AlertConfig, d: Deps, now: number): Promise
     const S = rank[q.by].slice(0, q.top).filter(s => q.of === undefined || one(q.of, { day: dayOf(cfg, vals, s) }) > 0);
     share[k] = S.length ? S.filter(s => one(q.at, { day: dayOf(cfg, vals, s) }) > 0).length / S.length : NaN;
   }
-  return { day, vals, share, rank, ...(cfg.pick ? { pick: Object.fromEntries(Object.entries(cfg.pick).map(([k, q]) => [k, pickOf(q, all)])) } : {}), bingx: await d.bingx().catch(() => null), miss };
+  return { day, vals, share, rank, ...(cfg.pick ? { pick: Object.fromEntries(picks.filter(([, q]) => !q.live).map(([k, q]) => [k, pickOf(q, all)])) } : {}), ...(live ? { born } : {}), bingx: await d.bingx().catch(() => null), miss };
 }
 /** 跟全部的幣比過再挑幾個；看的是全部抓得到日線的幣（不先拿掉 universe 不要的，名次才對） */
-export function pickOf(q: NonNullable<AlertConfig['pick']>[string], all: Prep['vals']): string[] {
-  const at = (s: string, e: Expr) => one(e, { day: (k, o) => all[o ?? s]?.[k] ?? NaN });
-  const S = Object.keys(all).filter(s => at(s, q.min) > 0).map(s => ({ s, by: at(s, q.by), order: at(s, q.order) })).filter(x => Number.isFinite(x.by) && Number.isFinite(x.order)).sort((a, b) => b.by - a.by).slice(0, q.top);
+type Pick1 = NonNullable<AlertConfig['pick']>[string];
+export const pickOf = (q: Pick1, all: Prep['vals']) => topOf(q, Object.keys(all), (s, e) => one(e, { day: (k, o) => all[o ?? s]?.[k] ?? NaN }));
+function topOf(q: Pick1, syms: string[], at: (s: string, e: Expr) => number): string[] {
+  const S = syms.filter(s => at(s, q.min) > 0).map(s => ({ s, by: at(s, q.by), order: at(s, q.order) })).filter(x => Number.isFinite(x.by) && Number.isFinite(x.order)).sort((a, b) => b.by - a.by).slice(0, q.top);
   return S.length < q.least ? [] : S.sort((a, b) => a.order - b.order).slice(0, q.n).map(x => x.s);
 }
 const dayOf = (cfg: AlertConfig, vals: Prep['vals'], s: string) => (name: string, sym?: string) => vals[sym ?? s]?.[name] ?? cfg.seed?.[sym ?? s]?.[name] ?? NaN;
@@ -69,7 +75,7 @@ export const px = (p: number) => (!Number.isFinite(p) ? '—' : p >= 1000 ? p.to
 const show = (v: number, f: 'px' | 'pct' | 'n1' | 'int') => (f === 'px' ? px(v) : f === 'pct' ? `${v.toFixed(1)}%` : f === 'n1' ? v.toFixed(1) : String(Math.round(v)));
 
 /** 這個整點有哪些週期收盤 */
-export const dueRules = (cfg: AlertConfig, close: number, quick = false) => cfg.rules.filter(r => (r.tf === '15m') === quick && close % tfMs(r.tf) === 0 && (!r.hours || (close % HOUR === 0 && r.hours.includes((close / HOUR + 8) % 24))) && (quick || !inQuiet(r.skipH ?? null, close)));
+export const dueRules = (cfg: AlertConfig, close: number, quick = false) => cfg.rules.filter(r => (r.tf === '15m') === quick && close % tfMs(r.tf) === 0 && (!r.hours || (close % HOUR === 0 && r.hours.includes((close / HOUR + 8) % 24))) && (r.from === undefined || close >= r.from) && (quick || !inQuiet(r.skipH ?? null, close)));
 export const QUARTER = 900_000;
 /** 有沒有 15 分 K 的規則 */
 export const hasQuick = (cfg: AlertConfig) => cfg.rules.some(r => r.tf === '15m');
@@ -135,14 +141,37 @@ function markHerd(cfg: AlertConfig, found: Alert[], close: number, before: Seen[
   });
 }
 
+/** 抓到這次收盤為止的 K 線；交易所剛收盤、那根還沒出來就等一下再抓一次 */
+async function closed(d: Deps, s: string, tf: Tf, lim: number, close: number): Promise<Bars> {
+  const last = Math.floor(close / tfMs(tf)) * tfMs(tf) - tfMs(tf);            // 這個整點已經收完的最後一根（4 小時線不是每小時都收）
+  let b = await d.bars(s, tf, lim);
+  if (lastOf(b.t) < last) { await new Promise(ok => setTimeout(ok, 1500)); b = await d.bars(s, tf, lim); }
+  if (lastOf(b.t) > last) { const n = b.t.findIndex(t => t > last); for (const k of Object.keys(b) as (keyof Bars)[]) b[k] = b[k].slice(0, n); }
+  if (lastOf(b.t) !== last) throw new Error('那根 K 線還沒出來');
+  return b;
+}
+/** 收盤時才比的挑幣。bad = 太多幣抓不到，名次不能信（就不挑，由呼叫的人決定要不要重來） */
+export async function pickLive(q: Pick1, d: Deps, p: Prep, tick: Awaited<ReturnType<Deps['tickers']>>, close: number): Promise<{ syms: string[]; bad: boolean }> {
+  const L = q.live!, near = Object.keys(p.born ?? {}).filter(s => tick.has(s)).sort((a, b) => tick.get(b)!.q24 - tick.get(a)!.q24).slice(0, L.pool);
+  const want = Array.from(new Set([...near, ...(L.gate ? [L.gate.sym] : [])])), got = new Map<string, Bars>(), load = async (s: string) => { got.set(s, await closed(d, s, '1h', L.bars, close)); };
+  await pool(want, 20, load); await pool(want.filter(s => !got.has(s)), 10, load);      // 少一個幣名次就會變，漏的再抓一次
+  const at = (s: string, e: Expr) => lastOf(evalExpr(e, { bars: got.get(s)!, day: k => (k === 'age' ? (close - (p.born?.[s] ?? NaN)) / HOUR : p.vals[s]?.[k] ?? NaN) }));
+  if (near.filter(s => !got.has(s)).length > near.length * 0.1 || (L.gate && !got.has(L.gate.sym))) return { syms: [], bad: true };
+  if (L.gate && !(at(L.gate.sym, L.gate.at) > 0)) return { syms: [], bad: false };
+  return { syms: topOf(q, near.filter(s => got.has(s)), at), bad: false };
+}
+
 /** 抓資料、逐幣檢查。close = 剛收完的整點；quick = 只看 15 分 K 的規則 */
-export async function scan(cfg: AlertConfig, d: Deps, p: Prep, close: number, quick = false, seen?: Seen): Promise<{ found: Alert[]; tried: number; failed: number }> {
+export async function scan(cfg: AlertConfig, d: Deps, p: Prep, close: number, quick = false, seen?: Seen): Promise<{ found: Alert[]; tried: number; failed: number; bad?: boolean }> {
   const rules = dueRules(cfg, close, quick), want = new Map<string, AlertRule[]>();
   if (!rules.length) return { found: [], tried: 0, failed: 0 };
   const tick = await d.tickers(), before = { ...seen?.raw };
+  const picked: Record<string, string[]> = { ...p.pick };
+  let bad = false;
+  for (const k of Array.from(new Set(rules.flatMap(r => r.pick ?? [])))) if (cfg.pick?.[k]?.live) { const x = await pickLive(cfg.pick[k], d, p, tick, close); picked[k] = x.syms; bad ||= x.bad; }
   for (const r of rules) {
     const top = r.top ? new Set(Object.values(p.rank)[0]?.slice(0, r.top)) : null;
-    for (const s of r.pick ? (p.pick?.[r.pick] ?? []).filter(x => p.vals[x]) : r.only ?? Object.keys(p.vals)) {
+    for (const s of r.pick ? (picked[r.pick] ?? []).filter(x => p.vals[x]) : r.only ?? Object.keys(p.vals)) {
       const q = tick.get(s);
       if (!q || r.exclude?.includes(s) || (top && !top.has(s))) continue;
       if (r.pre && !(one(r.pre, { day: dayOf(cfg, p.vals, s), share: k => p.share[k] ?? NaN, last: q.last, q24: q.q24 }) > 0)) continue;
@@ -153,18 +182,13 @@ export async function scan(cfg: AlertConfig, d: Deps, p: Prep, close: number, qu
     const need = new Set<Tf>(rs.flatMap(r => [r.tf, ...(r.more ?? [])])), set: Partial<Record<Tf, Bars>> = {};
     for (const tf of Array.from(need)) {
       const lim = Math.max(...rs.filter(r => r.tf === tf || r.more?.includes(tf as '1h')).map(r => (typeof r.bars === 'object' ? r.bars[tf] : r.bars) ?? 499));
-      const last = Math.floor(close / tfMs(tf)) * tfMs(tf) - tfMs(tf);          // 這個整點已經收完的最後一根（4 小時線不是每小時都收）
-      let b = await d.bars(s, tf, lim);
-      if (lastOf(b.t) < last) { await new Promise(ok => setTimeout(ok, 1500)); b = await d.bars(s, tf, lim); }   // 交易所剛收盤，那根還沒出來
-      if (lastOf(b.t) > last) { const n = b.t.findIndex(t => t > last); for (const k of Object.keys(b) as (keyof Bars)[]) b[k] = b[k].slice(0, n); }
-      if (lastOf(b.t) !== last) throw new Error('那根 K 線還沒出來');
-      set[tf] = b;
+      set[tf] = await closed(d, s, tf, lim, close);
     }
     const fund = rs.some(r => r.funding) ? await d.funding(s, 20) : undefined;
     return rs.map(r => checkOne(cfg, r, s, close, set, fund, p, tick.get(s)!.q24, quick ? seen : undefined)).filter((a): a is Alert => !!a);
   });
   const found = res.flatMap(x => x ?? []);
-  return { found: quick && seen ? markHerd(cfg, found, close, before, seen) : found, tried: want.size, failed: res.filter(x => x === null).length };
+  return { found: quick && seen ? markHerd(cfg, found, close, before, seen) : found, tried: want.size, failed: res.filter(x => x === null).length, bad };
 }
 
 /** 在不吵的時段嗎（台北時間） */

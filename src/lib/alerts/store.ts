@@ -33,7 +33,7 @@ export function badConfig(x: unknown): string | null {
   try {
     const run = (e: Expr | undefined) => { if (e !== undefined) evalExpr(e, x0 as never); };
     Object.values(c.prep).forEach(run); run(c.universe); Object.values(c.share).forEach(s => { run(s.at); run(s.of); });
-    for (const [k, w] of Object.entries(c.pick ?? {})) { [w.min, w.by, w.order].forEach(run); if (!(w.top >= 1 && w.n >= 1 && w.least >= 1)) return `挑幣 ${k} 不對`; }
+    for (const [k, w] of Object.entries(c.pick ?? {})) { [w.min, w.by, w.order].forEach(run); if (w.live) run(w.live.gate?.at); if (!(w.top >= 1 && w.n >= 1 && w.least >= 1) || (w.live && !(w.live.bars >= 2 && w.live.bars <= 1500 && w.live.pool >= w.top && w.live.pool <= 200))) return `挑幣 ${k} 不對`; }
     if (c.risk && !(c.risk.many >= 1)) return '總風險的張數不對';
     const ids = new Set<string>();
     for (const q of c.rules) {
@@ -43,6 +43,7 @@ export function badConfig(x: unknown): string | null {
       if (q.herd && !(q.tf === '15m' && q.herd.label && q.herd.hours > 0 && q.herd.hours <= 48 && q.herd.min >= 1)) return `規則 ${q.id} 的標示不對`;
       if (q.pick !== undefined && !c.pick?.[q.pick]) return `規則 ${q.id} 的挑幣不對`;
       if (q.hours && !(q.hours.length && q.hours.every(h => Number.isInteger(h) && h >= 0 && h < 24))) return `規則 ${q.id} 的時間不對`;
+      if (q.from !== undefined && !(q.from > 1.7e12 && q.from < 4e12)) return `規則 ${q.id} 的開始時間不對`;
       if (q.hold && !(['short', 'long'].includes(q.hold.kind) && q.hold.typ > 0 && q.hold.typ <= (q.holdH ?? Infinity))) return `規則 ${q.id} 的短線長線不對`;
       ids.add(q.id); [q.pre, q.when, q.gate, q.score, q.stop, ...q.lines.map(l => l.at), ...Object.values(q.vars ?? {}).map(v => v.at)].forEach(run);
     }
@@ -94,6 +95,7 @@ async function round(r: Store, d: Deps, cfg: AlertConfig, p: Prep, close: number
   const res = await scan(cfg, d, p, close, quick, sn);
   // 前 10 分鐘先重試；還是抓不到（例如那幾個幣停牌）就照抓得到的做，不要整次都沒有單
   if (res.failed > res.tried * 0.2 && now - close < 10 * 60_000) throw new Error(`${res.tried} 個幣有 ${res.failed} 個抓不到 K 線`);
+  if (res.bad && now - close < 10 * 60_000) throw new Error('排名要用的幣有很多抓不到 K 線');
   const [list, prefs] = await Promise.all([readList(r), readPrefs(r)]);
   const seen = new Set(list.map(a => a.id)), fresh = choose(cfg, res.found.filter(a => !seen.has(a.id)), list, prefs, now + (Date.now() - t0));
   for (const a of fresh) await r.set(K.chart(a.id), zip(a.chart), { ex: CHART_DAYS * 86_400 });

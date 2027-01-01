@@ -2,7 +2,7 @@
 import { gzipSync } from 'node:zlib';
 import { describe, expect, it } from 'vitest';
 import { evalExpr, resample, linkTf } from '@/lib/alerts/expr';
-import { herdCount, pickOf, dueRules, DAY, HOUR, choose, follow, followMine, pushBatch, pushText, scan, buildPrep, tpFrom, type Deps } from '@/lib/alerts/scan';
+import { herdCount, pickOf, pickLive, dueRules, DAY, HOUR, choose, follow, followMine, pushBatch, pushText, scan, buildPrep, tpFrom, type Deps } from '@/lib/alerts/scan';
 import { badConfig, readQuick, runQuick, readChart, readList, readPrefs, readStatus, runAlerts, saveConfig, savePrefs, sendTest, setMine, type Store } from '@/lib/alerts/store';
 import { canEnter, fp, plan, tally } from '@/lib/alerts/view';
 import { DEFAULT_PREFS, type Alert, type AlertConfig, type Bars } from '@/lib/alerts/types';
@@ -166,6 +166,46 @@ describe('每天先排名再挑的規則', () => {
     expect(p.pick!.low).toEqual(['BBBUSDT']); expect((await scan(c, d, p, NOW0)).found).toHaveLength(0);
   });
   it('設定寫錯不收', () => { expect(badConfig(pc())).toBeNull(); const a = pc(); a.rules[0].pick = 'x'; expect(badConfig(a)).toContain('挑幣'); const b = pc(); b.rules[0].hours = [24]; expect(badConfig(b)).toContain('時間'); const e = pc(); e.pick!.low.n = 0; expect(badConfig(e)).toContain('挑幣'); });
+});
+
+describe('收盤時才排名再挑的規則', () => {
+  // 五個幣：成交額 A>B>C>D>E；一天漲跌 A +1%、B −3%、C −5%、D −9%、E −20%
+  const V: Record<string, number> = { A: 50, B: 40, C: 30, D: 20, E: 10 }, R: Record<string, number> = { A: 1.01, B: 0.97, C: 0.95, D: 0.91, E: 0.8 }, H0 = NOW0 + 4 * HOUR;
+  const q = { min: ['and', ['ge', ['day', 'age'], 100], ['ge', ['sum', ['qv'], 6], 1]] as never, by: ['sum', ['qv'], 6] as never, top: 4, least: 2, order: ['sub', ['div', ['c'], ['lag', ['c'], 6]], 1] as never, n: 2, live: { bars: 9, pool: 5, gate: { sym: 'A', at: ['gt', ['c'], 0] as never } } };
+  const born = Object.fromEntries(Object.keys(V).map(s => [s, H0 - 200 * HOUR])), prep = (b = born) => ({ day: 0, vals: {}, share: {}, rank: {}, born: b, bingx: null, miss: 0 });
+  const dep = (o: { dead?: string[]; flaky?: string; asked?: string[]; late?: boolean } = {}) => { const n: Record<string, number> = {}; return { bars: async (s: string, tf: string, lim: number) => {
+    o.asked?.push(`${s} ${tf} ${lim}`); n[s] = (n[s] ?? 0) + 1; if (o.dead?.includes(s) || (o.flaky === s && n[s] === 1)) throw new Error('斷線');
+    const b = mk(9 + (o.late ? 1 : 0), H0 + (o.late ? HOUR : 0), HOUR, i => (i < 8 ? 100 : 100 * R[s])); return { ...b, qv: b.qv.map(() => V[s]) }; } } as unknown as Deps; };
+  const tick = new Map(Object.keys(V).map(s => [s, { last: 1, q24: V[s] }]));
+  it('照這次收盤的成交額取前幾名，再挑跌最多的；多抓到的下一根不看', async () => {
+    const asked: string[] = []; expect(await pickLive(q, dep({ asked }), prep() as never, tick, H0)).toEqual({ syms: ['D', 'C'], bad: false }); expect(asked.sort()).toEqual(['A 1h 9', 'B 1h 9', 'C 1h 9', 'D 1h 9', 'E 1h 9']);
+    expect((await pickLive(q, dep({ late: true }), prep() as never, tick, H0)).syms).toEqual(['D', 'C']);
+  });
+  it('上市不夠久的不佔名次；先看的那個幣條件不成立就不挑', async () => {
+    expect((await pickLive(q, dep(), prep({ ...born, D: H0 - 99 * HOUR }) as never, tick, H0)).syms).toEqual(['E', 'C']); expect((await pickLive(q, dep(), prep({ ...born, D: H0 - 100 * HOUR }) as never, tick, H0)).syms).toEqual(['D', 'C']);
+    expect(await pickLive({ ...q, live: { ...q.live, gate: { sym: 'A', at: ['gt', ['c'], 999] as never } } }, dep(), prep() as never, tick, H0)).toEqual({ syms: [], bad: false });
+  });
+  it('漏抓的再抓一次；抓不到太多就不挑，不拿錯的名次出單', async () => {
+    expect((await pickLive(q, dep({ flaky: 'D' }), prep() as never, tick, H0)).syms).toEqual(['D', 'C']); expect(await pickLive(q, dep({ dead: ['D'] }), prep() as never, tick, H0)).toEqual({ syms: [], bad: true }); expect((await pickLive(q, dep({ dead: ['A'] }), prep() as never, tick, H0)).bad).toBe(true);
+  });
+  const lc = (o = {}) => { const c = cfg({ pick: { now: { min: 1, by: ['sum', ['qv'], 2] as never, top: 9, least: 1, order: ['c'] as never, n: 1, live: { bars: 5, pool: 9 } } } }); c.rules.push({ ...c.rules[0], id: 'live', tf: '4h', more: [], pick: 'now', when: 1 as never, cooldown: 1, group: 'z', priority: 9, ...o }); c.groups.z = { perBar: 9, perDay: 9, maxOpen: 9 }; return c; };
+  it('整輪：只在規則要看的收盤才比；別的規則照舊；剛上市的問第一根 1 小時 K', async () => {
+    const asked: string[] = [], now = () => NOW0 + 60_000, base = feed({ AAAUSDT: drop, BBBUSDT: i => drop(i) - 1 }, now), d = { ...base, bars: (async (s, tf, n, from) => { asked.push(`${s} ${tf} ${n}`); const b = await base.bars(s, tf, n, from); return tf === '1d' && s === 'BBBUSDT' ? { ...b, ...Object.fromEntries(Object.entries(b).map(([k, v]) => [k, v.slice(-30)])) } : b; }) as Deps['bars'] }, c = lc(), p = await buildPrep(c, d, now());
+    expect(Object.keys(p.born!)).toEqual(['AAAUSDT', 'BBBUSDT']); expect(asked.filter(x => x.endsWith('1h 1'))).toEqual(['BBBUSDT 1h 1']);
+    const r = await scan(c, d, p, NOW0), old = await scan(cfg(), base, await buildPrep(cfg(), base, now()), NOW0); expect(r.found.filter(a => a.rule === 'live').map(a => a.sym)).toEqual(['BBBUSDT']); expect(r.found.filter(a => a.rule === 'toy')).toEqual(old.found); expect(r.bad).toBe(false);
+    expect(dueRules(c, NOW0 + HOUR).map(x => x.id)).toEqual(['toy']);
+  });
+  it('排名抓不到：前 10 分鐘重來，之後別的規則照出', async () => {
+    const r = mem(); await saveConfig(r, lc()); let now = NOW0 + 60_000; const base = feed({ AAAUSDT: drop }, () => now), d = { ...base, bars: (async (s, tf, n, from) => { if (tf === '1h' && n === 5) throw new Error('斷線'); return base.bars(s, tf, n, from); }) as Deps['bars'] };
+    await expect(runAlerts(r, d, now, async () => {})).rejects.toThrow('排名'); expect(await readList(r)).toHaveLength(0); now = NOW0 + 11 * 60_000; await runAlerts(r, d, now, async () => {}); expect((await readList(r)).map(a => a.rule)).toEqual(['toy']);
+  });
+  it('開始時間以前不看；設定寫錯不收', () => {
+    const c = lc({ from: NOW0 + 4 * HOUR }); expect(badConfig(c)).toBeNull(); expect(dueRules(c, NOW0).map(x => x.id)).toEqual(['toy']); expect(dueRules(c, NOW0 + 4 * HOUR).map(x => x.id)).toEqual(['toy', 'live']);
+    expect(badConfig(lc({ from: 5 }))).toContain('開始時間'); const b = lc(); b.pick!.now.live!.pool = 3; expect(badConfig(b)).toContain('挑幣');
+  });
+  it('最高、最低離現在幾根：一樣高算比較早的；根數不夠就沒有值', () => {
+    const b = mk(8, H0, HOUR, () => 1), x = { ...b, h: [1, 5, 2, 5, 3, 2, 1, 6], l: [3, 1, 2, 1, 4, 4, 4, 4] }; expect(Array.from(evalExpr(['sinceMax', ['h'], 4] as never, { bars: x }))).toEqual([NaN, NaN, NaN, 2, 3, 2, 3, 0]); expect(Array.from(evalExpr(['sinceMin', ['l'], 4] as never, { bars: x })).slice(3)).toEqual([2, 3, 2, 3, 3]);
+  });
 });
 
 describe('15 分 K 的規則', () => {

@@ -19,6 +19,8 @@ export interface AlertRule {
   pick?: string;
   /** 只在台北這幾點收盤時看；沒寫就是每次收盤都看 */
   hours?: number[];
+  /** 從哪個收盤時間（毫秒）開始看；沒寫就是馬上 */
+  from?: number;
   /** 便宜的初篩：只用現價、24h 成交額和每日數值 */
   pre?: Expr;
   /** 還要抓哪些週期的 K 線、是否要資金費率 */
@@ -54,6 +56,8 @@ export interface AlertRule {
 export interface Herd { label: string; hours: number; min: number; why?: string }
 /** 短線或長線、通常抱幾小時（回測的中位數）、九成在幾小時內；max 是最久（看 holdH），null = 沒有時間限制 */
 export interface Hold { kind: 'short' | 'long'; typ: number; p90?: number; max?: number | null }
+/** 收盤時才比：24 小時成交額前 pool 個各抓 bars 根 1 小時 K 來算（式子裡的 day age = 上市幾小時）；gate 是某個幣自己的條件，不成立就整次不挑 */
+export interface LivePick { bars: number; pool: number; gate?: { sym: string; at: Expr } }
 export interface AlertConfig {
   v: 1; version: string; test?: boolean;
   /** 每天收盤後算一次的數值（日線） */
@@ -61,8 +65,9 @@ export interface AlertConfig {
   /** of：只算成立的幣當分母（沒寫就是前 top 名全部）。
    *  全市場的比例，例如多少幣在均線上 */
   share: Record<string, { top: number; by: string; at: Expr; of?: Expr }>;
-  /** 每天收盤後跟全部的幣比過再挑：min 成立的照 by 由大到小取前 top 個（不到 least 個就不挑），再照 order 由小到大取前 n 個 */
-  pick?: Record<string, { min: Expr; by: Expr; top: number; least: number; order: Expr; n: number }>;
+  /** 跟全部的幣比過再挑：min 成立的照 by 由大到小取前 top 個（不到 least 個就不挑），再照 order 由小到大取前 n 個。
+   *  沒寫 live：每天收盤後用每日數值比一次。寫了 live：規則要看的那次收盤才比 */
+  pick?: Record<string, { min: Expr; by: Expr; top: number; least: number; order: Expr; n: number; live?: LivePick }>;
   /** 早於日線抓得到的範圍的補充數值，例如 {"XXXUSDT": {"name": 1.23}} */
   seed?: Record<string, Record<string, number>>;
   /** 不看的合約（穩定幣、黃金、股票等）；universe：每日數值要成立才看 */
