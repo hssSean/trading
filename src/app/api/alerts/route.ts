@@ -31,7 +31,7 @@ export async function GET(req: NextRequest) {
     const now = new Map((cfg?.rules ?? []).map(q => [q.id, q]));
     alerts = alerts.map(a => { const q = now.get(a.rule); return q ? { ...a, record: q.record, odds: q.odds, hold: holdOf(q) } : a; });
     const body: AlertsResp = { ok: true, same, others, risk: cfg?.risk, health: { ...health(status, Date.now()), quick: cfg && hasQuick(cfg) ? quickHealth(quick, Date.now()) : null }, now: Date.now(), alerts, prefs, status, test: !!cfg?.test, notes: cfg?.notes ?? [],
-      rules: (cfg?.rules ?? []).map(q => ({ id: q.id, name: q.name, badge: q.badge, record: q.record, odds: q.odds, hold: holdOf(q), side: q.side, tf: q.tf, why: (q.why[0] ?? '').replace(/\s*\{.+?\}/g, '') })) };
+      rules: (cfg?.rules ?? []).map(q => ({ id: q.id, name: q.name, badge: q.badge, record: q.record, odds: q.odds, hold: holdOf(q), side: q.side, tf: q.tf, hours: q.hours, why: (q.why[0] ?? '').replace(/\s*\{.+?\}/g, '') })) };
     return NextResponse.json(body);
   } catch { return no('推薦單暫時讀不到，晚點再試', 502); }
 }

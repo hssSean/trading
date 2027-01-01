@@ -2,7 +2,7 @@
 import { gzipSync } from 'node:zlib';
 import { describe, expect, it } from 'vitest';
 import { evalExpr, resample, linkTf } from '@/lib/alerts/expr';
-import { herdCount, DAY, HOUR, choose, follow, followMine, pushBatch, pushText, scan, buildPrep, tpFrom, type Deps } from '@/lib/alerts/scan';
+import { herdCount, pickOf, dueRules, DAY, HOUR, choose, follow, followMine, pushBatch, pushText, scan, buildPrep, tpFrom, type Deps } from '@/lib/alerts/scan';
 import { badConfig, readQuick, runQuick, readChart, readList, readPrefs, readStatus, runAlerts, saveConfig, savePrefs, sendTest, setMine, type Store } from '@/lib/alerts/store';
 import { canEnter, fp, plan, tally } from '@/lib/alerts/view';
 import { DEFAULT_PREFS, type Alert, type AlertConfig, type Bars } from '@/lib/alerts/types';
@@ -144,6 +144,28 @@ describe('存取和通知', () => {
   it('測試單標測試，不進成績，也不擋真的單', async () => {
     const s = await setup(), a = await sendTest(s.r, s.d, NOW0, async p => { s.sent.push(p); }); expect(s.sent[0].title).toContain('測試'); expect(a.test).toBe(true); expect(a.stop).toBeGreaterThan(a.ref); await s.run(); expect((await readList(s.r)).filter(x => x.sentAt && !x.test)).toHaveLength(1);
   });
+});
+
+describe('每天先排名再挑的規則', () => {
+  const q = { min: ['ge', ['day', 'q'], 10] as never, by: ['day', 'q'] as never, top: 3, least: 2, order: ['day', 'r'] as never, n: 2 };
+  const all = { A: { q: 50, r: 3 }, B: { q: 40, r: -1 }, C: { q: 30, r: 2 }, D: { q: 20, r: -9 }, E: { q: 5, r: -99 }, F: { q: 99 } } as never;
+  it('先看門檻和名次，再照順序取；算不出來的不佔名次；不夠多就不挑', () => {
+    expect(pickOf(q, all)).toEqual(['B', 'C']); expect(pickOf({ ...q, top: 4 }, all)).toEqual(['D', 'B']); expect(pickOf({ ...q, least: 4 }, all)).toEqual([]);
+  });
+  const pc = () => { const c = cfg({ prep: { c1: ['c'], r: ['div', ['c'], ['lag', ['c'], 1]], q30: ['sma', ['qv'], 3] } as never, pick: { low: { min: 1, by: ['day', 'q30'] as never, top: 9, least: 2, order: ['day', 'r'] as never, n: 1 } } }); c.rules[0] = { ...c.rules[0], pick: 'low', hours: [8], when: 1 as never, cooldown: 1 }; return c; };
+  const day = (asked: Record<string, number>, lose = 0): Partial<Deps> => ({ bars: async (s, tf, _n, from) => { if (tf === '1d') { asked[s] = (asked[s] ?? 0) + 1; if (s === 'BBBUSDT' && asked[s] <= lose) throw new Error('斷線'); }
+    const st = { '15m': HOUR / 4, '1h': HOUR, '4h': 4 * HOUR, '12h': 12 * HOUR, '1d': DAY, '5m': 300_000 }[tf]!, end = Math.floor((NOW0 + 60_000) / st) * st; return mk(tf === '5m' ? Math.max(0, (end - from!) / st) : 200, end, st, i => (tf === '1d' && i === 199 ? { AAAUSDT: 99, BBBUSDT: 90, CCCUSDT: 101 }[s]! : 100)); } });
+  it('只有指定的時間看，只看挑到的幣；漏抓的日線會再抓一次', async () => {
+    const asked = {}, d = feed({ AAAUSDT: drop, BBBUSDT: drop, CCCUSDT: drop }, () => NOW0 + 60_000, day(asked, 1)), c = pc(), p = await buildPrep(c, d, NOW0 + 60_000);
+    expect(p.pick).toEqual({ low: ['BBBUSDT'] }); expect(p.miss).toBe(0); expect(asked).toEqual({ AAAUSDT: 1, BBBUSDT: 2, CCCUSDT: 1 });
+    const r = await scan(c, d, p, NOW0); expect(r.found.map(a => a.sym)).toEqual(['BBBUSDT']); expect(r.tried).toBe(1);
+    expect(dueRules(c, NOW0)).toHaveLength(1); for (let h = 1; h < 24; h++) expect(dueRules(c, NOW0 + h * HOUR)).toHaveLength(0);
+  });
+  it('名次要跟全部的幣比，universe 不要的幣照樣佔名次但不出單', async () => {
+    const d = feed({ AAAUSDT: drop, BBBUSDT: drop, CCCUSDT: drop }, () => NOW0 + 60_000, day({})), c = { ...pc(), universe: ['gt', ['day', 'c1'], 95] as never }, p = await buildPrep(c, d, NOW0 + 60_000);
+    expect(p.pick!.low).toEqual(['BBBUSDT']); expect((await scan(c, d, p, NOW0)).found).toHaveLength(0);
+  });
+  it('設定寫錯不收', () => { expect(badConfig(pc())).toBeNull(); const a = pc(); a.rules[0].pick = 'x'; expect(badConfig(a)).toContain('挑幣'); const b = pc(); b.rules[0].hours = [24]; expect(badConfig(b)).toContain('時間'); const e = pc(); e.pick!.low.n = 0; expect(badConfig(e)).toContain('挑幣'); });
 });
 
 describe('15 分 K 的規則', () => {

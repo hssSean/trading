@@ -15,6 +15,10 @@ export interface AlertRule {
   side: 1 | -1;
   /** 只做這些幣；沒寫就用全部（可再用 top 只留成交額前幾名） */
   only?: string[]; exclude?: string[]; top?: number;
+  /** 只看每天挑出來的那幾個（AlertConfig.pick 的名字） */
+  pick?: string;
+  /** 只在台北這幾點收盤時看；沒寫就是每次收盤都看 */
+  hours?: number[];
   /** 便宜的初篩：只用現價、24h 成交額和每日數值 */
   pre?: Expr;
   /** 還要抓哪些週期的 K 線、是否要資金費率 */
@@ -57,6 +61,8 @@ export interface AlertConfig {
   /** of：只算成立的幣當分母（沒寫就是前 top 名全部）。
    *  全市場的比例，例如多少幣在均線上 */
   share: Record<string, { top: number; by: string; at: Expr; of?: Expr }>;
+  /** 每天收盤後跟全部的幣比過再挑：min 成立的照 by 由大到小取前 top 個（不到 least 個就不挑），再照 order 由小到大取前 n 個 */
+  pick?: Record<string, { min: Expr; by: Expr; top: number; least: number; order: Expr; n: number }>;
   /** 早於日線抓得到的範圍的補充數值，例如 {"XXXUSDT": {"name": 1.23}} */
   seed?: Record<string, Record<string, number>>;
   /** 不看的合約（穩定幣、黃金、股票等）；universe：每日數值要成立才看 */
@@ -119,7 +125,7 @@ export interface QuickStatus { last: number | null; since: number; error?: strin
   lag: number[] }
 export interface AlertsResp {
   ok: boolean; reason?: string; now: number; alerts: Alert[]; prefs: AlertPrefs; status: AlertStatus | null;
-  rules: { id: string; name: string; badge?: string; record?: string; odds?: Odds; hold?: Hold; side: number; tf: string; why: string }[]; notes: string[]; test: boolean;
+  rules: { id: string; name: string; badge?: string; record?: string; odds?: Odds; hold?: Hold; side: number; tf: string; hours?: number[]; why: string }[]; notes: string[]; test: boolean;
   /** 還在進行、同方向的單（看單張時才有）：全部推薦／自己有進場的 */
   same?: { all: number; mine: number };
   /** 別張有進場、還在進行的單（看單張時才有） */

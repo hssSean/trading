@@ -133,7 +133,7 @@ export default function AlertsPage() {
             <Section title="哪些做法會推薦">
               {data.rules.map(r => {
                 const on = !prefs.off.includes(r.id);
-                return <Switch key={r.id} on={on} busy={busy} label={`${r.name}${r.badge ? `（${r.badge}）` : ''}`} sub={`${r.side > 0 ? '做多' : '做空'}・看 ${TF_TEXT[r.tf] ?? r.tf} K 線${r.hold ? `\n${KIND[r.hold.kind]}，${holdText(r.hold)}` : ''}${r.odds ? `\n${oddsText(r.odds).win}・${oddsText(r.odds).size}` : ''}${r.record ? `\n${r.record}` : ''}`} onChange={v => save({ off: v ? prefs.off.filter(x => x !== r.id) : [...prefs.off, r.id] })} />;
+                return <Switch key={r.id} on={on} busy={busy} label={`${r.name}${r.badge ? `（${r.badge}）` : ''}`} sub={`${r.side > 0 ? '做多' : '做空'}・${r.hours ? `每天 ${r.hours.map(h => `${String(h).padStart(2, '0')}:00`).join('、')} 看一次` : `看 ${TF_TEXT[r.tf] ?? r.tf} K 線`}${r.hold ? `\n${KIND[r.hold.kind]}，${holdText(r.hold)}` : ''}${r.odds ? `\n${oddsText(r.odds).win}・${oddsText(r.odds).size}` : ''}${r.record ? `\n${r.record}` : ''}`} onChange={v => save({ off: v ? prefs.off.filter(x => x !== r.id) : [...prefs.off, r.id] })} />;
               })}
               {data.notes.map(n => <Note key={n} className="mt-3">{n}</Note>)}
             </Section>
