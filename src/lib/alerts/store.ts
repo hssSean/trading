@@ -96,7 +96,8 @@ async function round(r: Store, d: Deps, cfg: AlertConfig, p: Prep, close: number
   // 前 10 分鐘先重試；還是抓不到（例如那幾個幣停牌）就照抓得到的做，不要整次都沒有單
   if (res.failed > res.tried * 0.2 && now - close < 10 * 60_000) throw new Error(`${res.tried} 個幣有 ${res.failed} 個抓不到 K 線`);
   if (res.bad && now - close < 10 * 60_000) throw new Error('排名要用的幣有很多抓不到 K 線');
-  const [list, prefs] = await Promise.all([readList(r), readPrefs(r)]);
+  const [was, prefs] = await Promise.all([readList(r), readPrefs(r)]), list = was.filter(a => !(a.test && now >= a.validUntil));
+  if (list.length < was.length) await writeList(r, list);                    // 測試單過了有效時間就拿掉，不會一直留在清單上
   const seen = new Set(list.map(a => a.id)), fresh = choose(cfg, res.found.filter(a => !seen.has(a.id)), list, prefs, now + (Date.now() - t0));
   for (const a of fresh) await r.set(K.chart(a.id), zip(a.chart), { ex: CHART_DAYS * 86_400 });
   // 先存再推：推播失敗單子還在 App 裡，也不會因為重試推兩次

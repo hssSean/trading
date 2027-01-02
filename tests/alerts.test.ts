@@ -144,6 +144,12 @@ describe('存取和通知', () => {
   it('測試單標測試，不進成績，也不擋真的單', async () => {
     const s = await setup(), a = await sendTest(s.r, s.d, NOW0, async p => { s.sent.push(p); }); expect(s.sent[0].title).toContain('測試'); expect(a.test).toBe(true); expect(a.stop).toBeGreaterThan(a.ref); await s.run(); expect((await readList(s.r)).filter(x => x.sentAt && !x.test)).toHaveLength(1);
   });
+  it('測試單過了有效時間就從清單拿掉，真的單都留著，也不推通知', async () => {
+    const s = await setup(), a = await sendTest(s.r, s.d, NOW0, async () => {}); await s.run();
+    const real = (await readList(s.r)).filter(x => !x.test).map(x => x.id), n = s.sent.length; expect(real.length).toBeGreaterThan(0); expect((await readList(s.r)).some(x => x.test)).toBe(true);
+    s.at(Math.ceil(a.validUntil / 3_600_000) * 3_600_000 + 60_000); await s.run();
+    const after = await readList(s.r); expect(after.some(x => x.test)).toBe(false); expect(after.map(x => x.id)).toEqual(expect.arrayContaining(real)); expect(s.sent.some(x => x.title.includes('測試'))).toBe(false); expect(s.sent.length).toBeGreaterThanOrEqual(n);
+  });
 });
 
 describe('每天先排名再挑的規則', () => {
